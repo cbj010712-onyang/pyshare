@@ -48,7 +48,7 @@ const PyRunner = (() => {
       const indexURL = new URL(cfg.pyodide || 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/', location.href).href;
       this.ready = (async () => {
         await ensureSW();
-        const w = new Worker('js/py-worker.js?v=20261126e');
+        const w = new Worker('js/py-worker.js?v=20261130b');
         this.worker = w;
         const base = new URL('.', location.href).href;
         await new Promise((resolve, reject) => {
@@ -113,7 +113,7 @@ const PyRunner = (() => {
 
     _msg(d) {
       switch (d.t) {
-        case 'out': case 'err': case 'echo': {
+        case 'out': case 'err': case 'echo': case 'sys': {
           const s = String(d.s || '');
           this.outCount += s.length;
           if (this.outCount > MAX_OUT) {

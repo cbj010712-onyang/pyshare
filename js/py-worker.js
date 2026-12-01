@@ -136,8 +136,26 @@ HINTS = {
     'RecursionError': '함수가 자기 자신을 너무 많이 불렀어요. 멈추는 조건이 있는지 확인해 보세요.',
     'EOFError': '',
 }
-NO_MODULE = {'turtle': 'turtle은 웹 브라우저에서는 쓸 수 없어요.', 'pygame': 'pygame은 웹 브라우저에서는 쓸 수 없어요.',
-             'tkinter': 'tkinter(창 만들기)는 웹 브라우저에서는 쓸 수 없어요.'}
+_ML = '브라우저 안에서는 쓸 수 없어요. 머신러닝은 scikit-learn(import sklearn)을 써 보세요.'
+_SERVER = '웹 서버는 브라우저 안에서 돌릴 수 없어요. 웹 화면은 [웹앱 요청]으로 멘토에게 부탁해요.'
+NO_MODULE = {'turtle': 'turtle은 웹 브라우저에서는 쓸 수 없어요.', 'pygame': 'pygame(게임 창)은 이 사이트에서는 쓸 수 없어요.',
+             'tkinter': 'tkinter(창 만들기)는 웹 브라우저에서는 쓸 수 없어요.',
+             'torch': 'torch(파이토치)는 ' + _ML, 'tensorflow': 'tensorflow는 ' + _ML, 'keras': 'keras는 ' + _ML,
+             'streamlit': _SERVER, 'flask': _SERVER, 'django': _SERVER, 'fastapi': _SERVER,
+             'selenium': 'selenium(브라우저 조종)은 이 사이트에서는 쓸 수 없어요.',
+             'pyautogui': 'pyautogui(마우스·키보드 조종)는 이 사이트에서는 쓸 수 없어요.'}
+# import 이름과 pip 이름이 다른 것들
+PIP_NAME = {'sklearn': 'scikit-learn', 'skimage': 'scikit-image', 'cv2': 'opencv-python', 'PIL': 'pillow', 'bs4': 'beautifulsoup4',
+            'yaml': 'pyyaml', 'dateutil': 'python-dateutil', 'docx': 'python-docx', 'pptx': 'python-pptx', 'dotenv': 'python-dotenv',
+            'serial': 'pyserial', 'jwt': 'PyJWT', 'attr': 'attrs', 'Crypto': 'pycryptodome'}
+_LOCK_IMPORTS = {}   # 이 사이트(Pyodide)에 들어 있는 패키지: import 이름 → 패키지 이름 (워커가 채워요)
+
+def _no_module_hint(mod):
+    if mod in NO_MODULE: return NO_MODULE[mod]
+    if mod in _LOCK_IMPORTS:
+        return mod + ' 은 이 사이트에 들어 있는데 불러오지 못했어요. 인터넷 연결을 확인하고 다시 실행해 보세요.'
+    return (mod + ' 모듈이 없어요. 코드 맨 위에 pip install ' + PIP_NAME.get(mod, mod) + ' 한 줄을 적고 다시 실행해 보세요. '
+            '파이썬으로만 만든 패키지는 대부분 설치돼요. C 코드가 들어간 큰 패키지는 브라우저에서 설치할 수 없을 수도 있어요.')
 
 # ---- 실시간 입력: input()을 "기다릴 수 있는" 호출로 바꿔서 실행해요 ----
 # 브라우저 워커는 멈춰 서서 기다릴 수 없어서, 코드의 input()을 await input() 으로 바꾸고
@@ -296,7 +314,7 @@ def _report(e):
     hint = HINTS.get(name, '')
     if name == 'ModuleNotFoundError':
         mod = (getattr(e, 'name', '') or '').split('.')[0]
-        hint = NO_MODULE.get(mod, '이 사이트에서는 파이썬 기본 모듈(random, math, csv 등)과 numpy·pandas·matplotlib 정도만 쓸 수 있어요. pandas·matplotlib은 인터넷이 연결돼 있어야 불러올 수 있어요.')
+        hint = _no_module_hint(mod)
     if isinstance(e, KeyboardInterrupt): hint = ''
     return [line, name, hint]
 
@@ -348,7 +366,7 @@ def _run(src):
         hint = HINTS.get(name, '')
         if name == 'ModuleNotFoundError':
             mod = (getattr(e, 'name', '') or '').split('.')[0]
-            hint = NO_MODULE.get(mod, '이 사이트에서는 파이썬 기본 모듈(random, math, csv 등)과 numpy·pandas·matplotlib 정도만 쓸 수 있어요. pandas·matplotlib은 인터넷이 연결돼 있어야 불러올 수 있어요.')
+            hint = _no_module_hint(mod)
         if isinstance(e, KeyboardInterrupt): hint = ''
         return [line, name, hint]
     finally:
@@ -369,6 +387,121 @@ def _show_plots():
         _bridge.image(base64.b64encode(b.getvalue()).decode())
     plt.close('all')
 `;
+
+// ---- pip: 코드의 "pip install 이름" 줄을 micropip 으로 처리해요 ----
+// micropip 은 PyPI 에서 "파이썬으로만 만든" 패키지(…-py3-none-any.whl)를 받아 설치하고,
+// 이 사이트(Pyodide)에 들어 있는 패키지는 거기서 불러와요. 설치는 이 탭이 열려 있는 동안만 유지돼요.
+const PIP_PY = String.raw`
+import warnings as _w
+_w.filterwarnings('ignore', message=r'(?s).*Pyarrow will become a required dependency')   # pandas 2.2 가 import 때 내는 긴 안내
+
+async def _ps_pip(cmds):
+    import micropip
+    from packaging.requirements import Requirement
+    from packaging.utils import canonicalize_name as _cn
+    say = lambda s: _bridge.write('sys', s + '\n')
+    bad = lambda s: _bridge.write('err', s + '\n')
+    def have():
+        return {_cn(k): v.version for k, v in micropip.list().items()}
+    for op, args in cmds:
+        args = list(args)
+        if op == 'list':
+            items = sorted(have().items())
+            say('설치된 패키지 ' + str(len(items)) + '개')
+            for k, v in items: say('  ' + k + ' ' + v)
+            continue
+        if op == 'uninstall':
+            for a in args:
+                try:
+                    micropip.uninstall(a); say('✔ 지웠어요: ' + a)
+                except Exception as e:
+                    bad('✖ ' + a + ': 지우지 못했어요 (' + (str(e).splitlines() or [''])[0][:120] + ')')
+            continue
+        for a in args:
+            say('📦 pip install ' + a)
+            try:
+                want = _cn(Requirement(a).name)
+            except Exception:
+                bad('✖ ' + a + ': 패키지 이름 모양이 맞지 않아요.'); continue
+            before = have()
+            try:
+                await micropip.install(a)
+            except Exception as e:
+                m = str(e)
+                if 'pure Python' not in m:
+                    # 이름이 틀렸는지, 인터넷이 안 되는지 PyPI에 직접 물어봐서 구분해요
+                    try:
+                        from pyodide.http import pyfetch
+                        r = await pyfetch('https://pypi.org/pypi/' + want + '/json')
+                        m = 'not found' if r.status == 404 else m
+                    except Exception:
+                        m = 'network'
+                if 'pure Python' in m:
+                    why = '브라우저에서 돌아가는 버전이 없어요. C 코드가 들어간 패키지라 이 사이트에서는 설치할 수 없어요.'
+                elif m == 'not found' or 'No matching' in m:
+                    why = 'PyPI에서 찾을 수 없어요. 이름 철자를 확인해 주세요. (예: sklearn → scikit-learn)'
+                elif m == 'network' or 'fetch' in m.lower() or 'network' in m.lower():
+                    why = '인터넷에서 받지 못했어요. 인터넷 연결이나 학교 와이파이를 확인해 주세요.'
+                else:
+                    why = (m.splitlines() or [''])[0][:160]
+                bad('✖ ' + a + ': ' + why)
+                continue
+            after = have()
+            new = [k + '-' + v for k, v in sorted(after.items()) if before.get(k) != v]
+            if new: say('✔ 설치했어요: ' + ', '.join(new))
+            else: say('✔ 이미 있어요: ' + want + (' ' + after[want] if want in after else ''))
+
+_ps_mpl_done = False
+def _ps_mpl():
+    # matplotlib 이 생기면 그림을 콘솔에 보여 주도록 한 번만 설정해요 (seaborn·pandas 그래프도 여기로 와요)
+    global _ps_mpl_done
+    if _ps_mpl_done: return
+    import importlib.util
+    if importlib.util.find_spec('matplotlib') is None: return
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as _plt
+    _plt.show = lambda *a, **k: _show_plots()
+    _ps_mpl_done = True
+`;
+
+// 코드에서 pip 줄을 찾아 [명령, 인자들] 로 모으고, 그 줄은 같은 들여쓰기의 pass 로 바꿔요 (줄 번호는 그대로)
+//   pip install seaborn   !pip install a b   %pip install "x>=1"   python -m pip install x   pip list   pip uninstall x
+const PIP_LINE = /^([ \t]*)[!%]?[ \t]*(?:python3?[ \t]+-m[ \t]+)?pip3?[ \t]+(install|uninstall|list|show)\b(.*)$/;
+const PIP_VALUE_OPTS = new Set(['-i', '--index-url', '--extra-index-url', '-c', '--constraint', '-t', '--target', '-f', '--find-links']);
+function takePipLines(code) {
+  const cmds = [], notes = [];
+  const lines = code.split('\n').map((line) => {
+    const m = line.match(PIP_LINE);
+    if (!m) return line;
+    const toks = m[3].replace(/(^|\s)#.*$/, '').trim().split(/\s+/).filter(Boolean).map((t) => t.replace(/^['"]|['"]$/g, ''));
+    const args = [];
+    for (let i = 0; i < toks.length; i++) {
+      const t = toks[i];
+      if (t === '-r' || t === '--requirement') { notes.push('requirements.txt 파일로 설치하는 건 안 돼요. pip install 뒤에 패키지 이름을 적어 주세요.'); i++; continue; }
+      if (PIP_VALUE_OPTS.has(t)) { i++; continue; }
+      if (t.startsWith('-')) continue;   // -q, -U, --upgrade 같은 옵션은 무시해요
+      args.push(t);
+    }
+    const op = m[2] === 'show' ? 'list' : m[2];
+    if (op === 'list' || args.length) cmds.push([op, args]);
+    return m[1] + 'pass';
+  });
+  return { code: lines.join('\n'), cmds, notes };
+}
+
+// 이 사이트(Pyodide)에 들어 있는 패키지 목록: import 이름 → 패키지 이름
+let LOCK = {};
+const NO_AUTO = new Set(['pygame', 'tkinter', 'turtle']);   // 들어 있어도 브라우저에서는 못 쓰는 것
+async function loadLock(indexURL) {
+  try {
+    const j = await (await fetch(indexURL + 'pyodide-lock.json')).json();
+    for (const [name, p] of Object.entries(j.packages || {})) {
+      for (const m of p.imports || []) if (!(m in LOCK) && !NO_AUTO.has(m)) LOCK[m] = name;
+    }
+  } catch (e) { LOCK = {}; }
+  try { const d = py.toPy(LOCK); py.globals.set('_LOCK_IMPORTS', d); d.destroy(); } catch (e) {}
+}
 
 // python_stdlib.zip 을 올릴 수 없는 곳(예: 미리보기)에서는 같은 내용을 스크립트(base64)로 받아서
 // Pyodide가 zip을 가지러 갈 때 메모리에서 바로 건네줘요.
@@ -398,6 +531,8 @@ async function init(indexURL, stdlibJs) {
   });
   py.runPython(SETUP);
   py.runPython(SHOW_PLOTS);
+  py.runPython(PIP_PY);
+  await loadLock(indexURL);
   interactive = detectInteractive();
   postMessage({ t: 'ready', interactive, version: py.version });
 }
@@ -415,24 +550,40 @@ async function run(code, preset, files) {
   presetInput = Array.isArray(preset) ? preset.slice() : [];
   buf = ''; last = Date.now();
   putFiles(files);
+  // 1) pip 줄: 코드보다 먼저 설치해요
+  const pip = takePipLines(code);
+  code = pip.code;
+  for (const n of pip.notes) write('err', n + '\n');
+  if (pip.cmds.length) {
+    try {
+      postMessage({ t: 'status', s: 'pip 준비 중… (처음엔 조금 걸려요)' });
+      await py.loadPackage('micropip');
+      const names = pip.cmds.filter((c) => c[0] === 'install').flatMap((c) => c[1]);
+      if (names.length) postMessage({ t: 'status', s: names.join(', ') + ' 설치하는 중…' });
+      const f = py.globals.get('_ps_pip');
+      const arg = py.toPy(pip.cmds);
+      try { await f(arg); } finally { f.destroy(); arg.destroy(); }
+    } catch (e) {
+      write('err', 'pip를 쓸 수 없어요. 인터넷 연결을 확인해 주세요. (' + String(e && e.message || e).split('\n')[0].slice(0, 120) + ')\n');
+    }
+    flush();
+  }
+  // 2) import 를 보고, 이 사이트에 들어 있는 패키지(numpy, pandas, sklearn, scipy, PIL …)를 먼저 불러와요
   let want = [];
   try {
-    // import numpy / matplotlib 이 있으면 먼저 불러와요 (처음 한 번은 오래 걸려요)
     const imports = py.pyodide_py.code.find_imports(code).toJs();
-    want = imports.filter((m) => ['numpy', 'matplotlib', 'pandas'].includes(m));
+    const loaded = py.loadedPackages || {};
+    want = [...new Set(imports.map((m) => LOCK[m]).filter((p) => p && !(p in loaded)))];
     if (want.length) {
       postMessage({ t: 'status', s: want.join(', ') + ' 불러오는 중… (처음엔 조금 걸려요)' });
-      await py.loadPackage(want.includes('matplotlib') ? [...want, 'matplotlib'] : want);
-      if (want.includes('matplotlib')) {
-        py.runPython("import matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as _plt\n_plt.show = lambda *a, **k: _show_plots()");
-      }
-      postMessage({ t: 'status', s: '' });
+      await py.loadPackage(want);
     }
   } catch (e) {
     // 문법 오류면 find_imports가 실패해요. 그대로 실행해서 오류 안내를 보여 줘요.
     // 패키지를 못 불러온 경우(인터넷 끊김 등)는 실행하면 ModuleNotFoundError 안내가 나와요.
-    if (want.length) postMessage({ t: 'status', s: '' });
   }
+  if (want.length || pip.cmds.length) postMessage({ t: 'status', s: '' });
+  try { if ('matplotlib' in (py.loadedPackages || {})) py.runPython('_ps_mpl()'); } catch (e) {}
   const asyncFn = py.globals.get('_run_async');
   let res = null;
   try {

@@ -221,6 +221,7 @@ a.card:hover { border-color: var(--blue); box-shadow: var(--shadow-lg); transfor
 .con-out { margin: 0; font-size: 14.5px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 .con-out:empty::before { content: "▶ 실행을 누르면 결과가 여기에 나와요"; color: var(--con-dim); }
 .k-err { color: var(--con-err); }
+.k-sys { color: var(--con-dim); font-size: 13px; }   /* pip 설치 안내 */
 .k-echo { color: var(--con-echo); font-weight: 700; }
 .k-sys { color: var(--con-dim); }
 .con-img { display: block; max-width: 100%; margin: 8px 0; border-radius: 8px; background: #fff; }
@@ -1318,3 +1319,8 @@ body.show-mode main > section { max-width: none !important; }
   .st-app, .st-app iframe { min-height: 60vh; }
   .timer { max-width: none; }
 }
+
+/* 내 GitHub에 올리기 */
+.gh-own { margin-top: 0; }
+.gh-own .wa-row input { flex: 1 1 240px; min-width: 0; }
+.gh-own .form-err:empty { display: none; }

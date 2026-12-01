@@ -286,7 +286,16 @@ for i in range(1, 10):
       }
       return { id: p.id, title: p.title, description: p.description, week: p.week ?? null, nickname: m.nickname, mine, mentor: w.mentor,
         final_no: p.final_no ?? null, final_at: p.final_at ?? null, html: p.webapp ?? null, webapp_no: p.webapp_no ?? null, webapp_at: p.webapp_at ?? null,
-        req_at: mine || w.mentor ? p.webapp_req_at ?? null : null, req_note: mine || w.mentor ? p.webapp_req_note ?? null : null };
+        req_at: mine || w.mentor ? p.webapp_req_at ?? null : null, req_note: mine || w.mentor ? p.webapp_req_note ?? null : null, gh_url: p.webapp_url ?? null };
+    },
+    cs_webapp_link({ p_code, p_id, p_url }) {
+      const w = who(p_code); let p;
+      if (w.mentor) { p = proj(p_id); if (!p) err('프로젝트를 찾을 수 없어요.'); } else { openOnly(p_code); p = owner(p_code, p_id); }
+      const u = String(p_url || '').trim();
+      if (!u) { p.webapp_url = null; save(); return { ok: true, deleted: true }; }
+      if (!p.webapp) err('웹앱이 만들어진 뒤에 주소를 저장할 수 있어요.');
+      if (u.length > 200 || !/^https:\/\/[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?\.github\.io\/[A-Za-z0-9._~\/-]*$/.test(u)) err('https://내아이디.github.io/저장소이름/ 모양의 주소만 저장할 수 있어요.');
+      p.webapp_url = u; save(); return { ok: true, url: u };
     },
     cs_webapp_request({ p_code, p_id, p_note, p_cancel }) {
       openOnly(p_code);

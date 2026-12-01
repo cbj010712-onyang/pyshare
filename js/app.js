@@ -1311,6 +1311,9 @@ function ghWrap(a) {
 </html>
 `;
 }
+// 학생이 자기 GitHub Pages 에 올린 주소: github.io 주소만 받아요 (다른 사이트 링크는 저장 못 해요)
+const GH_URL_RE = /^https:\/\/[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?\.github\.io\/[A-Za-z0-9._~\/-]*$/;
+const ghUrlClean = (v) => String(v || '').trim().replace(/[?#].*$/, '').replace(/^https:\/\/([^/]+)/i, (m, h) => 'https://' + h.toLowerCase());
 async function ghExists(id) {
   if (!/^https?:$/.test(location.protocol)) return false;
   try { const r = await fetch(ghUrl(id), { method: 'HEAD', cache: 'no-store' }); return r.ok; } catch (e) { return false; }
@@ -1398,7 +1401,21 @@ async function viewWebapp(id) {
       </ol>
       <p class="form-err" id="waErr" role="alert"></p>
     </details>` : ''}
-    ${mentor && a.html ? `<details class="panel wa-tools gh-tools"><summary><b>GitHub Pages에 올리기</b> <span class="muted small">로그인 없이 열리는 주소 만들기</span></summary>
+    ${(a.mine || mentor) && a.html ? `<details class="panel wa-tools gh-own" ${a.mine && !a.gh_url ? 'open' : ''}><summary><b>내 GitHub에 올리기</b> <span class="muted small">${a.mine ? '로그인 없이 누구에게나 보여 줄 수 있는 내 주소 만들기' : '학생이 자기 GitHub에 올리는 방법 (학생에게도 보여요)'}</span></summary>
+      <ol class="wa-steps">
+        <li><b>파일 받기</b> · 웹앱을 안전한 칸(sandbox)으로 감싼 파일이에요. 파일 이름은 <code>index.html</code> 그대로 둬요.
+          <div class="wa-row"><button class="btn" id="ghMyDl">⬇ index.html 받기</button><button class="btn" id="ghMyCopy">내용 복사</button></div></li>
+        <li><b>저장소 만들기</b> · <a href="https://github.com/" target="_blank" rel="noopener">github.com</a>에 로그인하고(없으면 가입) 오른쪽 위 <b>+ → New repository</b> → 이름을 적고(예: <code>my-webapp</code>) <b>Public</b>을 고른 뒤 <b>Create repository</b>.</li>
+        <li><b>파일 올리기</b> · 저장소에서 <b>uploading an existing file</b>(또는 Add file → Upload files) → 받은 <code>index.html</code>을 끌어다 놓고 → <b>Commit changes</b>.</li>
+        <li><b>공개하기</b> · 저장소의 <b>Settings → Pages</b> → Branch를 <code>main</code>, 폴더를 <code>/ (root)</code>로 고르고 <b>Save</b>. 1~2분 뒤 <code>https://내아이디.github.io/저장소이름/</code> 주소가 열려요.</li>
+        <li><b>주소 알려 주기</b> · 열리는 걸 확인했으면 주소를 여기에 저장해요. 그러면 이 화면 위쪽에 [GitHub 페이지로 열기]가 생겨요.
+          <div class="wa-row"><input id="ghUrlIn" type="url" inputmode="url" autocomplete="off" spellcheck="false" maxlength="200" aria-label="내 GitHub Pages 주소" placeholder="https://내아이디.github.io/my-webapp/" value="${esc(a.gh_url || '')}">
+          <button class="btn primary" id="ghUrlSave">주소 저장</button>${a.gh_url ? '<button class="btn ghost danger" id="ghUrlDel">주소 지우기</button>' : ''}</div>
+          <p class="form-err" id="ghUrlErr" role="alert"></p></li>
+      </ol>
+      <p class="muted small">웹앱이 바뀌면 파일을 다시 받아서 같은 이름으로 덮어 올려요. 코드와 학번은 올라가지 않아요. 다만 GitHub 아이디와 웹앱에 적힌 이름은 누구나 볼 수 있으니, 아이디와 저장소 이름에 학번·전화번호 같은 개인정보는 넣지 마세요.</p>
+    </details>` : ''}
+    ${mentor && a.html ? `<details class="panel wa-tools gh-tools"><summary><b>이 사이트 저장소에 올리기</b> <span class="muted small">멘토만 보여요 · 멘토가 대신 올릴 때</span></summary>
       <ol class="wa-steps">
         <li><b>파일 받기</b> · 웹앱을 안전한 칸(sandbox)으로 감싼 파일이에요. 파일 이름은 꼭 <code>p${a.id}.html</code> 그대로 둬요.
           <div class="wa-row"><button class="btn" id="ghDl">⬇ ${esc(ghPath(a.id).split('/')[1])} 받기</button><button class="btn" id="ghCopy">내용 복사</button></div></li>
@@ -1430,7 +1447,26 @@ async function viewWebapp(id) {
   waKey = (e) => { if (e.key === 'Escape' && stage.isConnected && stage.classList.contains('full')) full(false); };
   document.addEventListener('keydown', waKey);
   // GitHub 페이지에 올라가 있으면 링크를 보여 줘요
-  ghExists(a.id).then((ok) => { if (ok && $('#ghLine') && tok === S.seq) { $('#ghOpen').href = ghUrl(a.id); $('#ghLine').hidden = false; } });
+  // 학생이 저장한 자기 GitHub 주소가 먼저, 없으면 이 사이트 저장소(apps/)에 올린 파일
+  if (a.gh_url && GH_URL_RE.test(a.gh_url)) { $('#ghOpen').href = a.gh_url; $('#ghLine').hidden = false; }
+  else ghExists(a.id).then((ok) => { if (ok && $('#ghLine') && tok === S.seq) { $('#ghOpen').href = ghUrl(a.id); $('#ghLine').hidden = false; } });
+  if ($('#ghMyDl')) {
+    $('#ghMyDl').addEventListener('click', () => saveBlob(new Blob([ghWrap(a)], { type: 'text/html;charset=utf-8' }), 'index.html'));
+    $('#ghMyCopy').addEventListener('click', (e) => copyText(ghWrap(a), e.currentTarget));
+    const uErr = $('#ghUrlErr');
+    const link = async (url, msg, btn) => {
+      btn.disabled = true; uErr.textContent = '';
+      try { await call('cs_webapp_link', { p_id: id, p_url: url }); toast(msg, 'good'); S.seq++; viewWebapp(id); }
+      catch (err) { uErr.textContent = err.message || '저장하지 못했어요.'; btn.disabled = false; }
+    };
+    $('#ghUrlSave').addEventListener('click', (e) => {
+      const u = ghUrlClean($('#ghUrlIn').value);
+      if (!u) { uErr.textContent = '주소를 붙여 넣어 주세요.'; return; }
+      if (!GH_URL_RE.test(u)) { uErr.textContent = 'https://내아이디.github.io/저장소이름/ 모양의 주소만 저장할 수 있어요.'; return; }
+      link(u, '주소를 저장했어요', e.currentTarget);
+    });
+    $('#ghUrlDel') && $('#ghUrlDel').addEventListener('click', (e) => link('', '주소를 지웠어요', e.currentTarget));
+  }
   if (!mentor) return;
   if (a.html) {
     $('#ghDl').addEventListener('click', () => saveBlob(new Blob([ghWrap(a)], { type: 'text/html;charset=utf-8' }), ghPath(a.id).split('/')[1]));
