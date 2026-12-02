@@ -206,7 +206,7 @@ function progressRows(L, sheets, members) {
     });
     const fin = ps.find((p) => p.final_no);
     const req = ps.find((p) => reqState(p) === 'wait');
-    return { m, ps, weeks, fin, web: fin && fin.has_webapp ? 'done' : req ? 'wait' : ps.some((p) => p.has_webapp) ? 'old' : 'none',
+    return { m, ps, weeks, fin, web: fin && (fin.has_webapp || fin.gh_url) ? 'done' : req ? 'wait' : ps.some((p) => p.has_webapp || p.gh_url) ? 'old' : 'none',
       doneN: weeks.filter((x) => x.st === 'done').length };
   });
 }
@@ -490,7 +490,7 @@ async function viewShow() {
           <ol class="ss-list">${order.map((id, i) => { const x = byId(id); return `<li class="${on.has(id) ? '' : 'off'}">
             <label class="ss-pick"><input type="checkbox" data-on="${id}" ${on.has(id) ? 'checked' : ''}><span class="ss-no">${i + 1}</span>
               <span class="ss-who"><b>${esc(x.m.nickname)}</b> <span class="muted small">${esc(x.m.sid)}</span>
-              <span class="small">${x.p ? `${x.fin ? '★ ' : ''}「${esc(x.p.title)}」${x.p.has_webapp ? ' · 웹앱 ✓' : ' · 웹앱 없음'}` : '<span class="muted">아직 코드 없음</span>'}</span></span></label>
+              <span class="small">${x.p ? `${x.fin ? '★ ' : ''}「${esc(x.p.title)}」${x.p.has_webapp ? ' · 웹앱 ✓' : x.p.gh_url ? ' · 직접 올린 웹앱 ✓' : ' · 웹앱 없음'}` : '<span class="muted">아직 코드 없음</span>'}</span></span></label>
             <span class="ss-move"><button class="btn ghost tiny" data-up="${i}" ${i ? '' : 'disabled'} aria-label="위로">↑</button><button class="btn ghost tiny" data-dn="${i}" ${i < order.length - 1 ? '' : 'disabled'} aria-label="아래로">↓</button></span></li>`; }).join('')}</ol></div>
         <div class="panel ss-start"><h2>발표 시간</h2>
           <div class="seg2" role="radiogroup" aria-label="한 사람 발표 시간">${[2, 3, 4, 5].map((k) => `<button type="button" role="radio" aria-checked="${k === mins}" class="${k === mins ? 'on' : ''}" data-min="${k}">${k}분</button>`).join('')}</div>
@@ -521,9 +521,12 @@ async function viewShow() {
     return (intro[x.m.id] = { title: f.title || sd.title || (x.p && x.p.title) || '', line: f.oneLine || sd.oneLine || (x.p && x.p.description) || '' });
   };
   const getApp = async (x) => {
-    if (!x.p || !x.p.has_webapp) return null;
+    if (!x.p || !(x.p.has_webapp || x.p.gh_url)) return null;
     if (apps[x.p.id] !== undefined) return apps[x.p.id];
-    try { return (apps[x.p.id] = (await call('cs_webapp', { p_id: x.p.id })).html || null); } catch (e) { return null; }
+    try {
+      const w = await call('cs_webapp', { p_id: x.p.id });
+      return (apps[x.p.id] = w.html || (w.gh_url && GH_URL_RE.test(w.gh_url) ? urlWrap(w.gh_url) : null));   // 학생이 직접 올린 주소도 보여 줘요
+    } catch (e) { return null; }
   };
   const fmt = (s) => { const a = Math.abs(Math.round(s)); return `${s < 0 ? '+' : ''}${Math.floor(a / 60)}:${pad(a % 60)}`; };
   const paintTimer = () => {

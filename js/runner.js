@@ -40,6 +40,7 @@ const PyRunner = (() => {
       this.inputId = null;
       this.inputVia = '';
       this.outCount = 0;
+      this.game = null;              // pygame 코드를 돌리는 게임 칸 (py-game.js)
     }
 
     start() {
@@ -48,7 +49,7 @@ const PyRunner = (() => {
       const indexURL = new URL(cfg.pyodide || 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/', location.href).href;
       this.ready = (async () => {
         await ensureSW();
-        const w = new Worker('js/py-worker.js?v=20261130b');
+        const w = new Worker('js/py-worker.js?v=20261202a');
         this.worker = w;
         const base = new URL('.', location.href).href;
         await new Promise((resolve, reject) => {
@@ -72,14 +73,42 @@ const PyRunner = (() => {
     // files: [{ name: 'study_survey.csv', text: '...' }] → 실행 폴더에 넣어 줘요
     async run(code, preset, files) {
       if (this.running) return;
+      if (typeof PyGame !== 'undefined' && PyGame.isGame(code)) return this._runGame(code, files);
+      this._closeGame();
       await this.start();
       this.running = true;
       this.outCount = 0;
       this.worker.postMessage({ t: 'run', code, preset: preset || [], files: files || [] });
     }
 
+    // pygame 코드: 워커가 아니라 화면의 게임 칸(격리된 iframe)에서 돌려요
+    _runGame(code, files) {
+      this._closeGame();
+      const host = this.ui.game?.();
+      if (!host) { this.ui.out('err', '이 화면에서는 pygame 게임을 실행할 수 없어요.\n'); this.ui.done?.({ ok: false, fatal: true }); return; }
+      const cfg = window.PYSHARE_CONFIG || {};
+      this.running = true; this.outCount = 0;
+      const game = PyGame.start(host, {
+        code, files: files || [],
+        indexURL: new URL(cfg.pyodide || 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/', location.href).href,
+        onMsg: (d) => {
+          if (this.game !== game) return;
+          if (d.t === 'done') game.freeze();          // 끝난 뒤에도 마지막 화면은 남겨 둬요
+          this._msg(d);
+        },
+      });
+      this.game = game;
+    }
+    _closeGame() { if (this.game) { this.game.close(); this.game = null; } }
+
     // 무한 반복·입력 기다리는 중에도 바로 멈춰요. 워커를 새로 만들어야 해서 다음 실행은 1~2초 걸려요.
     stop(reason) {
+      if (this.game && this.running) {             // 게임: 칸을 없애면 바로 멈춰요 (워커는 그대로)
+        this._closeGame();
+        this.running = false; this.inputId = null;
+        this.ui.done?.({ ok: false, stopped: true, reason });
+        return;
+      }
       if (!this.worker) return;
       this.worker.terminate();
       this.worker = null; this.ready = null;
@@ -89,7 +118,7 @@ const PyRunner = (() => {
       this.start().catch(() => {});
     }
 
-    dispose() { this.worker?.terminate(); this.worker = null; this.ready = null; this.running = false; }
+    dispose() { this._closeGame(); this.worker?.terminate(); this.worker = null; this.ready = null; this.running = false; }
 
     // 입력칸에서 엔터를 누르면
     sendInput(value) {
@@ -118,6 +147,7 @@ const PyRunner = (() => {
           this.outCount += s.length;
           if (this.outCount > MAX_OUT) {
             this.ui.out(d.t, s.slice(0, Math.max(0, MAX_OUT - (this.outCount - s.length))));
+            if (this.game) { this.game.close(); }
             this.stop('출력이 너무 많아서 멈췄어요. 끝나지 않는 반복(while True 등)이 있는지 확인해 보세요.');
             return;
           }

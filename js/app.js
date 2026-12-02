@@ -157,13 +157,15 @@ const backTo = () => S.back || { href: '#home', label: '홈' };
 const SHARE_MODES = { all: '주차별 모두', final: '완성작만', none: '안 보임' };
 const finalBadge = (p) => (p.final_no ? `<span class="badge final">★ 완성작 v${p.final_no}</span>` : '');
 // 친구 완성작 카드: 코드 대신 웹앱으로 열려요
+// 웹앱이 있는지: 멘토가 만든 웹앱 또는 학생이 직접 올린 GitHub Pages 주소
+const hasApp = (p) => !!(p && (p.has_webapp || p.gh_url));
 function appCard(p) {
   const q = [p.title, p.nickname, p.description].filter(Boolean).join(' ').toLowerCase();
   const inner = `<div class="app-thumb" aria-hidden="true"><span>${esc((p.title || '?').trim().slice(0, 1))}</span></div>
     <div class="card-top"><span class="nick">${esc(p.nickname)}</span>${finalBadge(p).replace(/ v\d+/, '')}</div>
     <h3>${esc(p.title)}</h3>${p.description ? `<p class="desc">${esc(p.description)}</p>` : ''}
-    <div class="meta">${wtag(p.week)}<span class="grow"></span>${p.has_webapp ? '<b class="go">웹앱 열기 →</b>' : '<span>웹앱 준비 중…</span>'}</div>`;
-  return p.has_webapp ? `<a class="card appcard" href="#a${p.id}" data-q="${esc(q)}">${inner}</a>`
+    <div class="meta">${wtag(p.week)}<span class="grow"></span>${hasApp(p) ? '<b class="go">웹앱 열기 →</b>' : '<span>웹앱 준비 중…</span>'}</div>`;
+  return hasApp(p) ? `<a class="card appcard" href="#a${p.id}" data-q="${esc(q)}">${inner}</a>`
     : `<div class="card appcard wait" data-q="${esc(q)}" title="멘토가 웹앱을 만들고 있어요">${inner}</div>`;
 }
 async function loadShareMode() { try { S.shareMode = (await call('cs_share_mode')).mode || 'final'; } catch (e) { if (!e.message) throw e; } return S.shareMode; }
@@ -438,7 +440,7 @@ async function viewHome(tab = 'home') {
     const q = [p.title, p.nickname, p.sid, p.description].filter(Boolean).join(' ').toLowerCase();
     return `<a class="card" href="#p${p.id}" data-q="${esc(q)}">
       <div class="card-top"><span class="nick">${p.sid ? `<span class="sidtag">${esc(p.sid)}</span>` : ''}${esc(p.nickname)}${p.mine ? ' <small>(나)</small>' : ''}</span>
-        <span class="badges">${finalBadge(p)}${p.has_webapp ? '<span class="badge web">웹앱</span>' : ''}${reqState(p) === 'wait' ? '<span class="badge new">웹앱 요청</span>' : ''}${!p.shared && !p.final_no && S.shareMode === 'all' ? '<span class="badge lock">🔒 나만 보기</span>' : ''}
+        <span class="badges">${finalBadge(p)}${p.has_webapp ? '<span class="badge web">웹앱</span>' : p.gh_url ? '<span class="badge web">직접 올린 웹앱</span>' : ''}${reqState(p) === 'wait' ? '<span class="badge new">웹앱 요청</span>' : ''}${!p.shared && !p.final_no && S.shareMode === 'all' ? '<span class="badge lock">🔒 나만 보기</span>' : ''}
         ${p.unseen ? `<span class="badge new">새 피드백 ${p.unseen}</span>` : ''}
         ${mentor && p.feedback ? `<span class="badge">피드백 ${p.feedback}</span>` : ''}</span></div>
       <h3>${esc(p.title)}</h3>
@@ -482,7 +484,7 @@ async function viewHome(tab = 'home') {
         ${stat('오늘 저장된 코드', `${today}<small>개</small>`, `전체 ${L.length}개`, '#codes')}
         ${stat('피드백 기다리는 코드', `${fbNeed(L).length}<small>개</small>`, '하나씩 쓰러 가기 →', '#fbq')}
         ${stat('웹앱 요청', `${reqs.length}<small>개</small>`, reqs.length ? '아래 목록에서 만들어요' : '기다리는 요청 없음')}
-        ${stat('완성작', `${finals.length}<small>개</small>`, `웹앱 ${finals.filter((p) => p.has_webapp).length}개`)}
+        ${stat('완성작', `${finals.length}<small>개</small>`, `웹앱 ${finals.filter(hasApp).length}개`)}
       </div>
       ${reqs.length ? `<div class="panel req-panel" id="reqs"><h2>🖥 웹앱 요청 <span class="count">${reqs.length}</span></h2>
         <p class="muted small">먼저 요청한 순서예요. [웹앱 만들기]에서 프롬프트를 복사하면 학생 메모도 함께 들어가요.</p>
@@ -603,7 +605,7 @@ function sharePanel(L, members) {
       <div class="seg2" role="radiogroup" aria-label="친구 코드 공개 방법">${Object.entries(SHARE_MODES).map(([k, t]) =>
         `<button type="button" role="radio" aria-checked="${S.shareMode === k}" class="${S.shareMode === k ? 'on' : ''}" data-mode="${k}">${t}</button>`).join('')}</div></div>
     <p class="muted small" id="spDesc">${desc[S.shareMode]}</p>
-    <div class="sp-final">${meter(act.length ? n / act.length * 100 : 0)}<span><b>${n}</b> / ${act.length}명 완성작 냄 · 웹앱 <b>${L.filter((p) => p.final_no && p.has_webapp).length}</b>개</span>
+    <div class="sp-final">${meter(act.length ? n / act.length * 100 : 0)}<span><b>${n}</b> / ${act.length}명 완성작 냄 · 웹앱 <b>${L.filter((p) => p.final_no && hasApp(p)).length}</b>개</span>
       <span class="grow"></span><button class="btn small" id="resAll" title="학생마다 완성작·웹앱·주차별 코드·활동지를 폴더로">⬇ 결과물 받기 (zip)</button></div>
   </div>`;
 }
@@ -1180,7 +1182,8 @@ function renderProject() {
       <span class="grow"></span>
       ${mentor ? `<a class="btn" href="#a${d.id}">${d.has_webapp ? '🖥 웹앱' : '🖥 웹앱 만들기'}${reqState(d) === 'wait' ? ' <span class="num">요청</span>' : ''}</a>`
         : d.has_webapp && reqState(d) !== 'wait' ? `<a class="btn" href="#a${d.id}">🖥 웹앱 보기</a>`
-        : d.mine ? `<button class="btn" id="reqBtnP">${reqState(d) === 'wait' ? '🖥 웹앱 요청함' : '🖥 웹앱 요청'}</button>` : ''}
+        : d.mine ? `<button class="btn" id="reqBtnP">${reqState(d) === 'wait' ? '🖥 웹앱 요청함' : '🖥 웹앱 요청'}</button><a class="btn" href="#a${d.id}" title="내가 직접 만든 웹앱을 GitHub에 올리고 주소를 알려 줘요">${d.gh_url ? '🌐 내 웹앱' : '🌐 내 웹앱 올리기'}</a>`
+        : d.gh_url ? `<a class="btn" href="#a${d.id}">🖥 웹앱 보기</a>` : ''}
       <button class="btn" id="dataBtn" title="CSV 데이터 파일 보기·올리기" aria-label="데이터 파일">${icon('data')}<span class="lbl"> 데이터</span></button>
       <button class="btn" id="histBtn">기록 <span class="vtag">v${d.latest.no}</span></button>
       <button class="btn" id="dlBtn" title="지금 편집기의 코드를 .py 파일로 받아요" aria-label=".py 파일로 받기">⬇<span class="lbl"> .py</span></button>
@@ -1194,6 +1197,7 @@ function renderProject() {
         <div class="con-head"><span class="con-title">실행 결과</span><span class="con-status" id="conStatus">파이썬 준비 중…</span>
           <button class="con-clear" id="conClear">지우기</button></div>
         <div class="con-body" id="conBody">
+          <div class="con-game-host" id="conGame"></div>
           <pre class="con-out" id="conOut"></pre>
           <form class="con-in" id="conIn" hidden autocomplete="off">
             <input id="conInput" aria-label="입력값" enterkeyhint="send" autocapitalize="off" spellcheck="false">
@@ -1357,6 +1361,10 @@ function waFrame(html) {
   f.srcdoc = html;
   return f;
 }
+// 학생이 직접 올린 GitHub Pages 주소를 웹앱 칸 안에 보여 주는 껍데기 (바깥 칸의 sandbox 가 안쪽에도 그대로 적용돼요)
+function urlWrap(url) {
+  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;background:#fff}iframe{display:block;border:0;width:100%;height:100%}</style></head><body><iframe src="${esc(url)}" title="웹앱" referrerpolicy="no-referrer"></iframe></body></html>`;
+}
 async function viewWebapp(id) {
   const tok = S.seq, mentor = S.me.role === 'mentor';
   $('#app').innerHTML = '<div class="loading">웹앱 여는 중…</div>';
@@ -1374,6 +1382,8 @@ async function viewWebapp(id) {
   if (mentor) { CSVS.forEach((c) => sampleText(c.name).catch(() => {})); call('cs_project_files', { p_id: id }).then((f) => { waFiles = f || []; }, () => {}); }
   const bk = backTo(), canCode = a.mine || a.mentor;
   const stale = a.html && a.final_no && a.webapp_no && a.webapp_no !== a.final_no;
+  const ghOk = !!(a.gh_url && GH_URL_RE.test(a.gh_url));
+  const own = !a.html && ghOk;      // 멘토가 만든 웹앱은 없고, 학생이 직접 올린 주소만 있을 때
   $('#app').innerHTML = `<section class="webapp">
     <div class="week-nav"><a class="back" href="${esc(bk.href)}">← ${esc(bk.label)}</a><span class="grow"></span>
       ${canCode ? `<a class="btn small" href="#p${a.id}">코드 보기</a>` : ''}</div>
@@ -1381,12 +1391,12 @@ async function viewWebapp(id) {
       <p class="eyebrow">${a.week ? `${a.week}주차 · ` : ''}${esc(a.nickname)}${a.mine ? ' (나)' : ''}</p>
       <h1>${esc(a.title)}</h1>
       ${a.description ? `<p class="muted">${esc(a.description)}</p>` : ''}
-      <p class="wa-meta">${a.final_no ? `<span class="badge final">★ 완성작</span>` : ''}${a.html ? `<span class="badge web">웹앱${a.webapp_no ? ` · v${a.webapp_no} 코드로 만듦` : ''}</span> <span class="muted small">${ago(a.webapp_at)}</span>` : ''}</p>
+      <p class="wa-meta">${a.final_no ? `<span class="badge final">★ 완성작</span>` : ''}${a.html ? `<span class="badge web">웹앱${a.webapp_no ? ` · v${a.webapp_no} 코드로 만듦` : ''}</span> <span class="muted small">${ago(a.webapp_at)}</span>` : own ? '<span class="badge web">직접 만든 웹앱</span> <span class="muted small">학생이 만들어 자기 GitHub에 올린 페이지예요</span>' : ''}</p>
     </div>
     ${a.req_at ? `<div class="panel req-box ${reqState({ webapp_req_at: a.req_at, has_webapp: !!a.html, webapp_at: a.webapp_at })}"><b>${reqState({ webapp_req_at: a.req_at, has_webapp: !!a.html, webapp_at: a.webapp_at }) === 'wait' ? '🖥 웹앱 요청이 와 있어요' : '🖥 학생 요청 (웹앱을 올린 뒤)'}</b>
       <span class="muted small">${when(a.req_at)}에 ${a.mine ? '요청했어요. 멘토가 만들고 있어요.' : '요청했어요.'}</span>
       ${a.req_note ? `<p class="req-note">${esc(a.req_note)}</p>` : '<p class="muted small">따로 적은 메모는 없어요.</p>'}${mentor && a.req_note ? '<p class="muted small">이 메모는 변환 프롬프트에 함께 들어가요.</p>' : ''}</div>` : ''}
-    <p class="gh-line" id="ghLine" hidden><a class="btn small" id="ghOpen" target="_blank" rel="noopener">GitHub 페이지로 열기 ↗</a><span class="muted small">로그인 없이 누구나 열 수 있는 주소예요</span></p>
+    <p class="gh-line" id="ghLine" hidden><a class="btn small" id="ghOpen" target="_blank" rel="noopener">GitHub 페이지로 열기 ↗</a><span class="muted small">${own ? '아래 화면에서 잘 안 되면(저장 기능 등) 이 버튼으로 새 탭에서 열어요' : '로그인 없이 누구나 열 수 있는 주소예요'}</span></p>
     ${mentor ? `<details class="panel wa-tools" ${a.html ? '' : 'open'}><summary><b>웹앱 만들기·바꾸기</b> <span class="muted small">멘토만 보여요</span></summary>
       ${stale ? `<p class="warnline">이 웹앱은 v${a.webapp_no} 코드로 만들었는데, 지금 완성작은 v${a.final_no}예요. 새로 만들면 좋아요.</p>` : ''}
       <ol class="wa-steps">
@@ -1401,14 +1411,16 @@ async function viewWebapp(id) {
       </ol>
       <p class="form-err" id="waErr" role="alert"></p>
     </details>` : ''}
-    ${(a.mine || mentor) && a.html ? `<details class="panel wa-tools gh-own" ${a.mine && !a.gh_url ? 'open' : ''}><summary><b>내 GitHub에 올리기</b> <span class="muted small">${a.mine ? '로그인 없이 누구에게나 보여 줄 수 있는 내 주소 만들기' : '학생이 자기 GitHub에 올리는 방법 (학생에게도 보여요)'}</span></summary>
+    ${a.mine || mentor ? `<details class="panel wa-tools gh-own" ${a.mine && !a.gh_url ? 'open' : ''}><summary><b>${a.html ? '내 GitHub에 올리기' : '내가 만든 웹앱 올리기'}</b> <span class="muted small">${a.mine ? (a.html ? '로그인 없이 누구에게나 보여 줄 수 있는 내 주소 만들기' : '직접 만든 웹앱을 내 GitHub에 올리고, 주소를 알려 줘요') : '학생이 자기 GitHub에 올리는 방법 (학생에게도 보여요)'}</span></summary>
       <ol class="wa-steps">
-        <li><b>파일 받기</b> · 웹앱을 안전한 칸(sandbox)으로 감싼 파일이에요. 파일 이름은 <code>index.html</code> 그대로 둬요.
-          <div class="wa-row"><button class="btn" id="ghMyDl">⬇ index.html 받기</button><button class="btn" id="ghMyCopy">내용 복사</button></div></li>
+        ${a.html ? `<li><b>파일 받기</b> · 웹앱을 안전한 칸(sandbox)으로 감싼 파일이에요. 파일 이름은 <code>index.html</code> 그대로 둬요.
+          <div class="wa-row"><button class="btn" id="ghMyDl">⬇ index.html 받기</button><button class="btn" id="ghMyCopy">내용 복사</button></div></li>`
+        : `<li><b>웹앱 파일 준비하기</b> · 내가 만든 웹앱의 첫 화면 파일 이름을 <code>index.html</code>로 해요. CSS·JS·그림 파일이 따로 있으면 같은 폴더에 함께 둬요.
+          <span class="muted small">이름·학번·전화번호 같은 개인정보나 비밀번호·API 키는 웹앱 안에 넣지 않아요.</span></li>`}
         <li><b>저장소 만들기</b> · <a href="https://github.com/" target="_blank" rel="noopener">github.com</a>에 로그인하고(없으면 가입) 오른쪽 위 <b>+ → New repository</b> → 이름을 적고(예: <code>my-webapp</code>) <b>Public</b>을 고른 뒤 <b>Create repository</b>.</li>
-        <li><b>파일 올리기</b> · 저장소에서 <b>uploading an existing file</b>(또는 Add file → Upload files) → 받은 <code>index.html</code>을 끌어다 놓고 → <b>Commit changes</b>.</li>
+        <li><b>파일 올리기</b> · 저장소에서 <b>uploading an existing file</b>(또는 Add file → Upload files) → ${a.html ? '받은' : '준비한'} <code>index.html</code>을 끌어다 놓고 → <b>Commit changes</b>.</li>
         <li><b>공개하기</b> · 저장소의 <b>Settings → Pages</b> → Branch를 <code>main</code>, 폴더를 <code>/ (root)</code>로 고르고 <b>Save</b>. 1~2분 뒤 <code>https://내아이디.github.io/저장소이름/</code> 주소가 열려요.</li>
-        <li><b>주소 알려 주기</b> · 열리는 걸 확인했으면 주소를 여기에 저장해요. 그러면 이 화면 위쪽에 [GitHub 페이지로 열기]가 생겨요.
+        <li><b>주소 알려 주기</b> · 열리는 걸 확인했으면 주소를 여기에 저장해요. ${a.html ? '그러면 이 화면 위쪽에 [GitHub 페이지로 열기]가 생겨요.' : '그러면 이 화면에 내 웹앱이 보이고, 멘토와 친구들도 확인할 수 있어요.'}
           <div class="wa-row"><input id="ghUrlIn" type="url" inputmode="url" autocomplete="off" spellcheck="false" maxlength="200" aria-label="내 GitHub Pages 주소" placeholder="https://내아이디.github.io/my-webapp/" value="${esc(a.gh_url || '')}">
           <button class="btn primary" id="ghUrlSave">주소 저장</button>${a.gh_url ? '<button class="btn ghost danger" id="ghUrlDel">주소 지우기</button>' : ''}</div>
           <p class="form-err" id="ghUrlErr" role="alert"></p></li>
@@ -1429,15 +1441,15 @@ async function viewWebapp(id) {
     <div class="wa-stage" id="waStage">
       <div class="wa-bar"><span class="wa-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="wa-name" id="waName">${esc(a.title)}</span>
         <span class="grow"></span>${canCode && a.html ? '<button class="btn tiny" id="waDl" title="저장된 웹앱을 .html 파일로 받아요">⬇ HTML</button>' : ''}<button class="btn tiny" id="waReload" ${a.html ? '' : 'hidden'}>처음부터</button><button class="btn tiny" id="waFull" ${a.html ? '' : 'hidden'}>크게 보기</button></div>
-      <div class="wa-body" id="waBody">${a.html ? '' : `<div class="wa-empty"><b>웹앱을 만드는 중이에요</b><p class="muted">${mentor ? '위의 [웹앱 만들기·바꾸기]에서 올려 주세요.' : '멘토가 이 코드를 웹앱으로 바꿔서 올려 줄 거예요. 조금만 기다려 주세요.'}</p></div>`}</div>
+      <div class="wa-body" id="waBody">${a.html || own ? '' : `<div class="wa-empty"><b>${a.mine && !a.req_at ? '아직 웹앱이 없어요' : '웹앱을 만드는 중이에요'}</b><p class="muted">${mentor ? '위의 [웹앱 만들기·바꾸기]에서 올려 주세요. 학생이 직접 만든 웹앱 주소를 올릴 수도 있어요.' : a.mine ? (a.req_at ? '멘토가 이 코드를 웹앱으로 바꿔서 올려 줄 거예요. 직접 만든 웹앱이 있으면 위의 [내가 만든 웹앱 올리기]에서 주소를 알려 줘요.' : '코드 화면에서 [웹앱 요청]을 누르거나, 직접 만든 웹앱이 있으면 위의 [내가 만든 웹앱 올리기]에서 주소를 알려 줘요.') : '멘토가 이 코드를 웹앱으로 바꿔서 올려 줄 거예요. 조금만 기다려 주세요.'}</p></div>`}</div>
     </div>
   </section>`;
-  let shown = a.html || '';
+  let shown = a.html || (own ? urlWrap(a.gh_url) : '');
   const show = (html, label) => {
     shown = html; $('#waBody').innerHTML = ''; $('#waBody').appendChild(waFrame(html));
     $('#waReload').hidden = false; $('#waFull').hidden = false; $('#waName').textContent = label || a.title;
   };
-  if (a.html) show(a.html);
+  if (shown) show(shown);
   $('#waReload').addEventListener('click', () => shown && show(shown, $('#waName').textContent));
   $('#waDl') && $('#waDl').addEventListener('click', () => saveBlob(new Blob([a.html], { type: 'text/html;charset=utf-8' }), `${fileName(a.title)}_웹앱.html`));
   const stage = $('#waStage');
@@ -1448,11 +1460,13 @@ async function viewWebapp(id) {
   document.addEventListener('keydown', waKey);
   // GitHub 페이지에 올라가 있으면 링크를 보여 줘요
   // 학생이 저장한 자기 GitHub 주소가 먼저, 없으면 이 사이트 저장소(apps/)에 올린 파일
-  if (a.gh_url && GH_URL_RE.test(a.gh_url)) { $('#ghOpen').href = a.gh_url; $('#ghLine').hidden = false; }
+  if (ghOk) { $('#ghOpen').href = a.gh_url; $('#ghLine').hidden = false; }
   else ghExists(a.id).then((ok) => { if (ok && $('#ghLine') && tok === S.seq) { $('#ghOpen').href = ghUrl(a.id); $('#ghLine').hidden = false; } });
   if ($('#ghMyDl')) {
     $('#ghMyDl').addEventListener('click', () => saveBlob(new Blob([ghWrap(a)], { type: 'text/html;charset=utf-8' }), 'index.html'));
     $('#ghMyCopy').addEventListener('click', (e) => copyText(ghWrap(a), e.currentTarget));
+  }
+  if ($('#ghUrlSave')) {
     const uErr = $('#ghUrlErr');
     const link = async (url, msg, btn) => {
       btn.disabled = true; uErr.textContent = '';
@@ -1802,6 +1816,7 @@ function startRunner() {
   P.runner = new PyRunner.Runner({
     out: (kind, text) => conWrite(kind, text),
     image: (src) => { const img = new Image(); img.src = src; img.className = 'con-img'; img.alt = '그래프'; $('#conOut').appendChild(img); scrollCon(); },
+    game: () => { const h = $('#conGame'); if (h) h.textContent = ''; return h; },   // pygame 게임 칸이 들어갈 자리
     askInput: () => {
       $('#conStatus').textContent = '입력을 기다려요';
       const f = $('#conIn'); f.hidden = false;
@@ -1829,8 +1844,16 @@ function startRunner() {
   });
 }
 
-function clearConsole() { $('#conOut').textContent = ''; $('#conHint').hidden = true; }
-function scrollCon() { const b = $('#conBody'); b.scrollTop = b.scrollHeight; }
+function clearConsole() {
+  $('#conOut').textContent = ''; $('#conHint').hidden = true;
+  const g = $('#conGame'), r = S.P && S.P.runner;
+  if (g && !(r && r.running)) { r && r._closeGame && r._closeGame(); g.textContent = ''; }   // 게임이 도는 중에는 화면을 남겨 둬요
+}
+function scrollCon() {
+  const b = $('#conBody'), g = $('#conGame');
+  if (g && g.firstChild && S.P && S.P.runner && S.P.runner.running) return;   // 게임 중에는 화면이 밀려 올라가지 않게
+  b.scrollTop = b.scrollHeight;
+}
 function conWrite(kind, text) {
   const out = $('#conOut');
   const last = out.lastChild;
@@ -1871,7 +1894,7 @@ function onDone(info) {
   }
   if (info.ok) {
     $('#conStatus').textContent = `끝 · ${sec}초`;
-    if (!$('#conOut').textContent && !$('#conOut').querySelector('img')) conWrite('sys', '(화면에 출력한 것이 없어요. print()로 결과를 보여 줘요)\n');
+    if (!$('#conOut').textContent && !$('#conOut').querySelector('img') && !$('#conGame').firstChild) conWrite('sys', '(화면에 출력한 것이 없어요. print()로 결과를 보여 줘요)\n');
     return;
   }
   $('#conStatus').textContent = info.line ? `오류 · ${info.line}번째 줄` : '오류';
