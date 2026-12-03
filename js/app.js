@@ -1184,7 +1184,7 @@ function renderProject() {
         : d.has_webapp && reqState(d) !== 'wait' ? `<a class="btn" href="#a${d.id}">🖥 웹앱 보기</a>`
         : d.mine ? `<button class="btn" id="reqBtnP">${reqState(d) === 'wait' ? '🖥 웹앱 요청함' : '🖥 웹앱 요청'}</button><a class="btn" href="#a${d.id}" title="내가 직접 만든 웹앱을 GitHub에 올리고 주소를 알려 줘요">${d.gh_url ? '🌐 내 웹앱' : '🌐 내 웹앱 올리기'}</a>`
         : d.gh_url ? `<a class="btn" href="#a${d.id}">🖥 웹앱 보기</a>` : ''}
-      <button class="btn" id="dataBtn" title="CSV 데이터 파일 보기·올리기" aria-label="데이터 파일">${icon('data')}<span class="lbl"> 데이터</span></button>
+      <button class="btn" id="dataBtn" title="데이터 파일(CSV, JSON 등) 보기·올리기" aria-label="데이터 파일">${icon('data')}<span class="lbl"> 데이터</span></button>
       <button class="btn" id="histBtn">기록 <span class="vtag">v${d.latest.no}</span></button>
       <button class="btn" id="dlBtn" title="지금 편집기의 코드를 .py 파일로 받아요" aria-label=".py 파일로 받기">⬇<span class="lbl"> .py</span></button>
       ${d.mine || mentor ? `<button class="btn" id="fbBtn">피드백${fbCount ? ` <span class="num">${fbCount}</span>` : ''}${unseen ? '<i class="newdot" aria-label="새 피드백"></i>' : ''}</button>` : ''}
@@ -1696,10 +1696,18 @@ function parseCsv(text, maxRows = 6) {
   return rows;
 }
 const csvRows = (t) => Math.max(0, String(t).split(/\r\n|\n|\r/).filter((l) => l.trim()).length - 1);
-const safeCsvName = (n) => {
-  let b = String(n || 'data.csv').replace(/\.[^.]*$/, '').replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, '_').replace(/^\.+/, '').slice(0, 60) || 'data';
-  return b + '.csv';
+// 올릴 수 있는 종류: 글자로 된 파일만 (서버에 글자로 저장해요). 엑셀·그림 같은 파일은 안 돼요.
+const DATA_EXTS = ['csv', 'tsv', 'txt', 'json', 'jsonl', 'md', 'xml', 'yaml', 'yml'];
+const dataExt = (n) => { const m = String(n || '').toLowerCase().match(/\.([a-z0-9]+)$/); return m ? m[1] : ''; };
+const isTable = (n) => ['csv', 'tsv'].includes(dataExt(n));
+// 파일 이름 다듬기. 올릴 수 없는 종류면 null
+const safeDataName = (n) => {
+  const ext = dataExt(n);
+  if (!DATA_EXTS.includes(ext)) return null;
+  const b = String(n).replace(/\.[^.]*$/, '').replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, '_').replace(/^\.+/, '').slice(0, 54) || 'data';
+  return b + '.' + ext;
 };
+const textPreview = (text) => { const ls = String(text).split(/\r\n|\n|\r/); return `<pre class="df-pre">${esc(ls.slice(0, 20).join('\n').slice(0, 2000))}${ls.length > 20 ? '\n…' : ''}</pre>`; };
 function csvTable(text) {
   const rows = parseCsv(text, 6);
   if (!rows.length) return '<p class="muted small">비어 있어요</p>';
@@ -1707,15 +1715,30 @@ function csvTable(text) {
   return `<div class="df-table"><table><thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead>
     <tbody>${body.map((r) => `<tr>${head.map((_, i) => `<td>${esc(r[i] ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
-const readSnippet = (name, code) => `${/import pandas as pd/.test(code) ? '' : 'import pandas as pd\n\n'}df = pd.read_csv("${name}")
+const readSnippet = (name, code) => {
+  const ext = dataExt(name);
+  if (ext === 'json') return `${/^\s*import json\b/m.test(code) ? '' : 'import json\n\n'}with open("${name}", encoding="utf-8") as f:
+    data = json.load(f)
+print(type(data).__name__, len(data))   # 자료 모양과 개수 보기
+`;
+  if (ext === 'jsonl') return `${/^\s*import json\b/m.test(code) ? '' : 'import json\n\n'}with open("${name}", encoding="utf-8") as f:
+    rows = [json.loads(line) for line in f if line.strip()]
+print(len(rows), "줄")
+`;
+  if (!isTable(name)) return `with open("${name}", encoding="utf-8") as f:
+    text = f.read()
+print(len(text), "글자")
+`;
+  return `${/import pandas as pd/.test(code) ? '' : 'import pandas as pd\n\n'}df = pd.read_csv("${name}"${ext === 'tsv' ? ', sep="\\t"' : ''})
 print(len(df), "줄")
 print(df.columns.tolist())   # 열(질문) 이름 보기
 `;
+};
 // 편집기 위 [📄 데이터] 서랍
 async function openData() {
   const P = S.P; if (!P) return;
   const mentor = S.me.role === 'mentor', mine = !!P.data.mine;
-  openDrawer('데이터 파일 (CSV)', '<p class="muted">불러오는 중…</p>');
+  openDrawer('데이터 파일', '<p class="muted">불러오는 중…</p>');
   const texts = {};
   await Promise.all([
     ...CSVS.map(async (c) => { try { texts[c.name] = await sampleText(c.name); } catch (e) { texts[c.name] = null; } }),
@@ -1724,9 +1747,9 @@ async function openData() {
   if (S.P !== P || $('#drawer').hidden) return;
   const canEdit = P.cm && !P.viewing;
   const fileBox = (name, text, about, removable) => `<div class="dfile">
-      <div class="df-top"><code class="df-name">${esc(name)}</code><span class="muted small">${text == null ? '불러오지 못함' : `${csvRows(text)}줄 · ${(parseCsv(text, 1)[0] || []).length}칸`}</span></div>
+      <div class="df-top"><code class="df-name">${esc(name)}</code><span class="muted small">${text == null ? '불러오지 못함' : isTable(name) ? `${csvRows(text)}줄 · ${(parseCsv(text, 1)[0] || []).length}칸` : `${dataExt(name).toUpperCase()} · ${String(text).split(/\r\n|\n|\r/).length}줄`}</span></div>
       ${about ? `<p class="small df-about">${about}</p>` : ''}
-      ${text != null ? `<details><summary>미리 보기</summary>${csvTable(text)}</details>` : ''}
+      ${text != null ? `<details><summary>미리 보기</summary>${isTable(name) ? csvTable(text) : textPreview(text)}</details>` : ''}
       <div class="df-acts">${canEdit && text != null ? `<button class="btn tiny" data-ins="${esc(name)}">읽는 코드 넣기</button>` : ''}
         <button class="btn tiny" data-cp="${esc(name)}">이름 복사</button>
         ${text != null ? `<button class="btn tiny ghost" data-dl="${esc(name)}">내려받기</button>` : ''}
@@ -1735,17 +1758,19 @@ async function openData() {
   const render = () => {
     const up = P.files || [];
     const kb = (n) => (n < 1024 ? n + 'B' : Math.round(n / 1024) + 'KB');
-    const head = mine ? `내 CSV <span class="muted small">${up.length}/10개 · 멘토링 아카이브에 저장돼요</span>`
-      : mentor ? `${esc(P.data.nickname)}${josa(P.data.nickname, '이', '가')} 올린 CSV` : '';
+    const head = mine ? `내 데이터 파일 <span class="muted small">${up.length}/10개 · 멘토링 아카이브에 저장돼요</span>`
+      : mentor ? `${esc(P.data.nickname)}${josa(P.data.nickname, '이', '가')} 올린 파일` : '';
     $('#drawerBody').innerHTML = `
-      <p class="small">코드에서 파일 이름으로 읽어요. <code>pd.read_csv("study_survey.csv")</code></p>
+      <p class="small">코드에서 파일 이름으로 읽어요. <code>pd.read_csv("study_survey.csv")</code> · <code>open("내파일.json")</code></p>
       ${mine || mentor ? `<h3 class="df-h">${head}</h3>
         ${up.length ? up.map((f) => fileBox(f.name, f.content, `올린 날 ${when(f.updated_at)} · ${kb(f.size || 0)}`, mine)).join('')
-          : `<p class="muted small">${mine ? '아직 없어요. 내 설문 응답 CSV를 올려 보세요.' : '아직 올린 파일이 없어요.'}</p>`}
-        ${mine ? `<label class="btn primary df-up" for="csvUp">${icon('plus')} CSV 올리기</label>
-          <input type="file" id="csvUp" class="sr" accept=".csv,.tsv,.txt,text/csv">
+          : `<p class="muted small">${mine ? '아직 없어요. 내 설문 응답 CSV나 JSON 같은 데이터 파일을 올려 보세요.' : '아직 올린 파일이 없어요.'}</p>`}
+        ${mine ? `<label class="btn primary df-up" for="csvUp">${icon('plus')} 파일 올리기</label>
+          <input type="file" id="csvUp" class="sr" accept="${DATA_EXTS.map((x) => '.' + x).join(',')},text/csv,application/json,text/plain">
           <p class="form-err" id="csvErr" role="alert"></p>
           <ul class="df-tips small muted">
+            <li>올릴 수 있는 종류: <b>CSV, TSV, TXT, JSON, JSONL, MD, XML, YAML</b> (글자로 된 파일, 300KB까지)</li>
+            <li>엑셀(.xlsx)은 "다른 이름으로 저장 → CSV UTF-8"로 바꿔서 올려요. 그림·소리 파일은 올릴 수 없어요.</li>
             <li>구글폼: 응답 탭 → Sheets에 연결 → 파일 → 다운로드 → CSV</li>
             <li>이름·학번·이메일 같은 개인정보 칸은 지우고 올려요.</li>
             <li>엑셀에서 저장한 CSV도 한글이 깨지지 않게 바꿔서 올려요.</li>
@@ -1767,7 +1792,7 @@ async function openData() {
     $$('[data-cp]', body).forEach((b) => b.addEventListener('click', () => copyText(b.dataset.cp, b)));
     $$('[data-dl]', body).forEach((b) => b.addEventListener('click', () => {
       const t = all()[b.dataset.dl]; if (t == null) return;
-      saveBlob(new Blob(['\uFEFF' + t], { type: 'text/csv;charset=utf-8' }), b.dataset.dl);
+      saveBlob(new Blob([(isTable(b.dataset.dl) ? '\uFEFF' : '') + t], { type: (isTable(b.dataset.dl) ? 'text/csv' : 'text/plain') + ';charset=utf-8' }), b.dataset.dl);   // 엑셀용 BOM은 표 파일에만
     }));
     // 지우기는 두 번 눌러야 해요 (한 번 누르면 "정말 지우기"로 바뀌어요)
     $$('[data-rm]', body).forEach((b) => b.addEventListener('click', async () => {
@@ -1781,9 +1806,13 @@ async function openData() {
       const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
       const err = (m) => { $('#csvErr').textContent = m; };
       if (f.size > CSV_MAX) { err(`파일이 너무 커요 (${Math.round(f.size / 1024)}KB). 300KB까지 올릴 수 있어요.`); return; }
-      const text = decodeCsv(await f.arrayBuffer());
-      if (text == null || !text.trim()) { err('CSV 글자를 읽지 못했어요.'); return; }
-      const name = safeCsvName(f.name), again = (P.files || []).some((x) => x.name === name);
+      const name = safeDataName(f.name);
+      if (!name) { err(`이 종류(.${dataExt(f.name) || '?'})는 올릴 수 없어요. ${DATA_EXTS.map((x) => x.toUpperCase()).join(', ')} 파일만 돼요. 엑셀은 CSV로 저장해서 올려요.`); return; }
+      let text = decodeCsv(await f.arrayBuffer());
+      if (text == null || !text.trim()) { err('파일의 글자를 읽지 못했어요. 글자로 된 파일인지 확인해 주세요.'); return; }
+      if (!isTable(name)) text = text.replace(/^\uFEFF/, '');
+      if (dataExt(name) === 'json') { try { JSON.parse(text); } catch (ex) { err('JSON 문법이 맞지 않아요. 괄호·쉼표·큰따옴표를 확인해 주세요. (' + String(ex.message).slice(0, 80) + ')'); return; } }
+      const again = (P.files || []).some((x) => x.name === name);
       const lab = $('.df-up', body); lab.classList.add('busy'); lab.textContent = '올리는 중…';
       try {
         await call('cs_file_save', { p_name: name, p_content: text });

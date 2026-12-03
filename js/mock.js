@@ -514,7 +514,7 @@ for i in range(1, 10):
       openOnly(p_code);
       const w = who(p_code); if (w.mid == null) err('학생만 파일을 올릴 수 있어요.');
       const n = String(p_name || '').trim();
-      if (!/^[^/\\:*?"<>|]{1,60}\.(csv|tsv|txt)$/i.test(n) || n.startsWith('.')) err('파일 이름은 60글자 안으로, .csv 로 끝나게 해 주세요.');
+      if (!/^[^/\\:*?"<>|]{1,60}\.(csv|tsv|txt|json|jsonl|md|xml|yaml|yml)$/i.test(n) || n.startsWith('.')) err('올릴 수 없는 파일이에요. CSV, TSV, TXT, JSON, JSONL, MD, XML, YAML 파일만 올릴 수 있어요 (이름은 60글자까지).');
       if (!String(p_content || '').trim()) err('빈 파일이에요.');
       if (new TextEncoder().encode(p_content).length > 300 * 1024) err('파일이 너무 커요. 300KB까지 올릴 수 있어요.');
       const old = db.files.find((f) => f.member_id === w.mid && f.name === n);

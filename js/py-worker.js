@@ -128,7 +128,7 @@ HINTS = {
     'ZeroDivisionError': '0으로 나눌 수 없어요. 나누는 수가 0이 되는 경우를 if로 먼저 막아 보세요.',
     'IndexError': '리스트 범위를 벗어났어요. 번호는 0부터 시작하고, 마지막 번호는 len() - 1이에요.',
     'KeyError': '없는 키(이름)를 찾았어요. 딕셔너리라면 키 철자를, 표(DataFrame)라면 열 이름 철자와 띄어쓰기를 확인해 보세요. print(df.columns)로 열 이름을 볼 수 있어요.',
-    'FileNotFoundError': '파일을 찾지 못했어요. 파일 이름의 철자와 .csv 를 확인해 보세요. 편집기 위 [📄 데이터]에서 쓸 수 있는 파일 이름을 볼 수 있고, 내 CSV는 거기서 올려요.',
+    'FileNotFoundError': '파일을 찾지 못했어요. 파일 이름의 철자와 끝의 .csv · .json 을 확인해 보세요. 편집기 위 [📄 데이터]에서 쓸 수 있는 파일 이름을 볼 수 있고, 내 CSV는 거기서 올려요.',
     'UnicodeDecodeError': '파일 글자를 읽지 못했어요. [📄 데이터]에서 CSV를 다시 올리면 글자가 깨지지 않게 바꿔서 넣어 줘요.',
     'EmptyDataError': 'CSV 파일이 비어 있어요. 파일 안에 내용이 있는지 확인해 보세요.',
     'ParserError': 'CSV 모양이 맞지 않아요. 줄마다 쉼표(,)로 나뉜 칸 수가 같은지 확인해 보세요.',
@@ -537,11 +537,11 @@ async function init(indexURL, stdlibJs) {
   postMessage({ t: 'ready', interactive, version: py.version });
 }
 
-// CSV 같은 데이터 파일을 실행 폴더에 넣어요 → 코드에서 open("이름.csv"), pd.read_csv("이름.csv") 로 읽어요
+// CSV·JSON 같은 데이터 파일을 실행 폴더에 넣어요 → 코드에서 open("이름.json"), pd.read_csv("이름.csv") 로 읽어요
 function putFiles(files) {
   for (const f of Array.isArray(files) ? files : []) {
     const name = String(f && f.name || '');
-    if (!/^[^/\\:*?"<>|]{1,80}\.(csv|txt|tsv)$/i.test(name) || name.startsWith('.')) continue;
+    if (!/^[^/\\:*?"<>|]{1,80}\.(csv|txt|tsv|json|jsonl|md|xml|yaml|yml)$/i.test(name) || name.startsWith('.')) continue;
     try { py.FS.writeFile(name, String(f.text ?? ''), { encoding: 'utf8' }); } catch (e) {}
   }
 }
