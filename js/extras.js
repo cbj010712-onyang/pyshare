@@ -355,7 +355,11 @@ const QK = 'pyshare_fbq_mine';
 const myPhrases = () => { try { return JSON.parse(localStorage.getItem(QK)) || []; } catch (e) { return []; } };
 const setMyPhrases = (xs) => { try { localStorage.setItem(QK, JSON.stringify(xs.slice(0, 20))); } catch (e) {} };
 // 피드백이 하나도 없거나, 마지막 피드백 뒤에 새 버전을 저장한 코드
-const fbNeed = (L) => (L || []).filter((p) => (p.versions || 0) > (p.fb_last_no || 0)).sort((a, b) => new Date(a.updated_at) - new Date(b.updated_at));
+// 멘토가 "피드백 안 씀"으로 뺀 코드는 빠져요 (fb_skip_no: 그 버전까지 안 씀, FB_SKIP_ALWAYS: 새 버전이 생겨도 계속)
+const FB_SKIP_ALWAYS = 1000000;
+const fbWaiting = (p) => (p.versions || 0) > (p.fb_last_no || 0);
+const fbSkipped = (p) => fbWaiting(p) && (p.fb_skip_no || 0) >= (p.versions || 0);
+const fbNeed = (L) => (L || []).filter((p) => fbWaiting(p) && !fbSkipped(p)).sort((a, b) => new Date(a.updated_at) - new Date(b.updated_at));
 async function viewFbQueue() {
   document.title = '피드백 쓰기 · 멘토링 아카이브';
   const tok = S.seq;
@@ -364,12 +368,12 @@ async function viewFbQueue() {
   if (tok !== S.seq) return;
   S.list = L; renderSide();
   S.back = { href: '#fbq', label: '피드백 쓰기' };
-  const Q = { list: fbNeed(L), cur: null, done: 0 };
+  const Q = { list: fbNeed(L), cur: null, done: 0, skipped: L.filter(fbSkipped) };
   $('#app').innerHTML = `<section class="fbq">
     <div class="week-nav"><a class="back" href="#home">← 대시보드</a></div>
     <div class="sec-head first"><h1>피드백 빠르게 쓰기 <span class="count" id="fqCount">${Q.list.length}</span></h1>
       <p class="muted">피드백이 없거나, 마지막 피드백 뒤에 새 버전을 저장한 코드예요. 오래 기다린 것부터 보여요.</p></div>
-    <div class="fbq-grid"><nav class="fbq-list" id="fqList" aria-label="피드백을 기다리는 코드"></nav><div class="fbq-main" id="fqMain"></div></div>
+    <div class="fbq-grid"><div class="fbq-side"><nav class="fbq-list" id="fqList" aria-label="피드백을 기다리는 코드"></nav><div id="fqSkipped"></div></div><div class="fbq-main" id="fqMain"></div></div>
   </section>`;
   const list = () => {
     $('#fqCount').textContent = Q.list.length;
@@ -378,6 +382,19 @@ async function viewFbQueue() {
         <span class="fq-why">${p.fb_last_no ? `v${p.fb_last_no} 피드백 뒤 <b>v${p.versions}</b>까지 저장` : `피드백 없음 · <b>v${p.versions}</b>`} · ${ago(p.updated_at)}</span></button>`).join('')
       : '<div class="empty small">기다리는 코드가 없어요 🎉</div>';
     $$('.fq-row').forEach((b) => b.addEventListener('click', () => pick(Number(b.dataset.id))));
+    // 목록에서 뺀 코드: 접어 두고, [다시 넣기]로 되돌려요
+    $('#fqSkipped').innerHTML = Q.skipped.length ? `<details class="fq-skipped"><summary>피드백 안 쓰기로 한 코드 <span class="muted small">${Q.skipped.length}개</span></summary>
+      ${Q.skipped.map((p) => `<div class="fq-sk"><div><b>${esc(p.title)}</b><span class="muted small">${p.sid ? esc(p.sid) + ' ' : ''}${esc(p.nickname)} · ${p.fb_skip_no >= FB_SKIP_ALWAYS ? '계속 안 씀' : `v${p.fb_skip_no}까지 안 씀`}</span></div>
+        <button type="button" class="btn tiny" data-unskip="${p.id}">다시 넣기</button></div>`).join('')}</details>` : '';
+    $$('[data-unskip]').forEach((b) => b.addEventListener('click', async () => {
+      const sid = Number(b.dataset.unskip); b.disabled = true;
+      try {
+        await call('cs_m_fb_skip', { p_id: sid, p_no: null });
+        const p = Q.skipped.find((x) => x.id === sid); if (p) { p.fb_skip_no = null; Q.skipped = Q.skipped.filter((x) => x.id !== sid); Q.list = fbNeed([...Q.list, p]); }
+        renderSide(); list(); toast('다시 목록에 넣었어요');
+        if (Q.cur == null && Q.list.length) pick(sid);
+      } catch (e) { b.disabled = false; toast(e.message || '되돌리지 못했어요', 'bad'); }
+    }));
   };
   const pick = async (id) => {
     Q.cur = id; list();
@@ -410,6 +427,9 @@ async function viewFbQueue() {
         <p class="form-err" id="fqErr" role="alert"></p>
         <div class="fq-acts"><span class="muted small"><span class="vtag">v${d.latest.no}</span>에 남겨요 · ${esc(d.nickname)}에게만 보여요</span><span class="grow"></span>
           <button type="button" class="btn" id="fqSkip">건너뛰기</button><button class="btn primary" id="fqOk">남기고 다음 →</button></div>
+        <div class="fq-drop"><span class="muted small">피드백을 쓰지 않을 코드라면 목록에서 빼요:</span>
+          <button type="button" class="btn ghost tiny" data-drop="${d.latest.no}" title="학생이 새 버전을 저장하면 다시 목록에 나와요">이번 버전(v${d.latest.no})만 빼기</button>
+          <button type="button" class="btn ghost tiny" data-drop="${FB_SKIP_ALWAYS}" title="새 버전을 저장해도 목록에 나오지 않아요. 아래 '피드백 안 쓰기로 한 코드'에서 되돌릴 수 있어요">이 코드는 계속 빼기</button></div>
       </form>`;
     $$('[data-tab]', main).forEach((b) => b.addEventListener('click', () => {
       $$('[data-tab]', main).forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); });
@@ -428,6 +448,17 @@ async function viewFbQueue() {
     });
     const next = () => { const i = Q.list.findIndex((x) => x.id === id); const n = Q.list[i + 1] || Q.list[0]; if (n && n.id !== id) pick(n.id); else { Q.cur = null; list(); $('#fqMain').innerHTML = '<div class="empty">다 썼어요! 오늘 남긴 피드백 ' + Q.done + '개 🎉</div>'; } };
     $('#fqSkip').addEventListener('click', next);
+    // 목록에서 빼기: 피드백을 쓰지 않을 코드 (기록은 서버에 남아서 다른 컴퓨터에서도 같아요)
+    $$('[data-drop]', main).forEach((b) => b.addEventListener('click', async () => {
+      const no = Number(b.dataset.drop); $$('[data-drop]', main).forEach((x) => { x.disabled = true; });
+      try {
+        await call('cs_m_fb_skip', { p_id: id, p_no: no });
+        const i = Q.list.findIndex((x) => x.id === id), after = Q.list[i + 1] || Q.list[i - 1], p = Q.list[i];
+        if (p) { p.fb_skip_no = no; Q.list.splice(i, 1); Q.skipped.push(p); }
+        renderSide(); toast(no >= FB_SKIP_ALWAYS ? '이 코드는 피드백 목록에서 계속 빼 둘게요' : `v${no}은 피드백 목록에서 뺐어요`);
+        if (after) pick(after.id); else { Q.cur = null; list(); $('#fqMain').innerHTML = `<div class="empty">기다리는 코드가 없어요 🎉${Q.done ? ` 오늘 남긴 피드백 ${Q.done}개` : ''}</div>`; }
+      } catch (err) { $('#fqErr').textContent = err.message || '빼지 못했어요.'; $$('[data-drop]', main).forEach((x) => { x.disabled = false; }); }
+    }));
     $('#fqForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const body = ta.value.trim(); if (!body) { $('#fqErr').textContent = '피드백 내용을 적어 주세요.'; return; }

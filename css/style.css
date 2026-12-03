@@ -1213,7 +1213,8 @@ body.cert-open { overflow: hidden; }
 
 /* 피드백 빠르게 쓰기 */
 .fbq-grid { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: 16px; align-items: start; }
-.fbq-list { display: flex; flex-direction: column; gap: 6px; position: sticky; top: calc(var(--top) + 12px); max-height: calc(100svh - var(--top) - 40px); overflow: auto; padding: 2px; }
+.fbq-side { position: sticky; top: calc(var(--top) + 12px); max-height: calc(100svh - var(--top) - 40px); overflow: auto; align-self: start; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.fbq-list { display: flex; flex-direction: column; gap: 6px; padding: 2px; }
 .fq-row { display: flex; flex-direction: column; gap: 1px; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); font: inherit; cursor: pointer; }
 .fq-row:hover { border-color: var(--blue); }
 .fq-row.on { border-color: var(--blue); background: var(--blue-soft); box-shadow: var(--ring); }
@@ -1246,7 +1247,8 @@ body.cert-open { overflow: hidden; }
 .fq-acts .grow { flex: 1; }
 @media (max-width: 760px) {
   .fbq-grid { grid-template-columns: 1fr; }
-  .fbq-list { position: static; max-height: 240px; }
+  .fbq-side { position: static; max-height: none; }
+  .fbq-list { max-height: 240px; overflow: auto; }
   .fq-gh { width: 100%; }
 }
 
@@ -1347,3 +1349,11 @@ body.show-mode main > section { max-width: none !important; }
 .req-log ol { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
 .req-log .rl-done { color: var(--green, #0b8a53); }
 .req-log .rl-wait { color: var(--blue, #2457c5); }
+
+/* 피드백 쓰기: 목록에서 빼기 */
+.fq-drop { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.fq-skipped { font-size: 14px; border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; background: var(--paper); }
+.fq-skipped summary { cursor: pointer; font-weight: 700; }
+.fq-sk { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0 0; }
+.fq-sk > div { display: grid; min-width: 0; }
+.fq-sk b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

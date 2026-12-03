@@ -347,6 +347,7 @@ for i in range(1, 10):
             unseen: mine ? db.feedback.filter((f) => f.project_id === p.id && !f.seen).length : 0,
             feedback: w.mentor ? db.feedback.filter((f) => f.project_id === p.id).length : 0,
             fb_last_no: w.mentor ? Math.max(0, ...db.feedback.filter((f) => f.project_id === p.id).map((f) => f.version_no || 0)) : null,
+            fb_skip_no: w.mentor ? p.fb_skip_no ?? null : null,
             created_at: w.mentor ? p.created_at : null,
           };
         });
@@ -548,6 +549,11 @@ for i in range(1, 10):
       mentorOnly(p_code);
       db.cls.closed = !!p_on; db.cls.closed_at = p_on ? now() : null; save();
       return { closed: db.cls.closed };
+    },
+    cs_m_fb_skip({ p_code, p_id, p_no }) {
+      mentorOnly(p_code); const p = proj(p_id); if (!p) err('프로젝트를 찾을 수 없어요.');
+      if (p_no != null && (p_no < 1 || p_no > 1000000)) err('버전 번호가 올바르지 않아요.');
+      p.fb_skip_no = p_no == null ? null : Number(p_no); save(); return { ok: true, fb_skip_no: p.fb_skip_no };
     },
     cs_m_feedback_delete({ p_code, p_fid }) {
       mentorOnly(p_code);
