@@ -1327,6 +1327,13 @@ function waTitle(a) {
   const t = m ? m[1].replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim() : '';
   return t || String(a.title || '웹앱');
 }
+// 웹앱 HTML 안의 <title> 을 바꿔요 (없으면 <head> 바로 뒤에 넣어요)
+function withTitle(html, title) {
+  const h = String(html || ''), t = `<title>${esc(title)}</title>`;
+  if (/<title[^>]*>[\s\S]*?<\/title>/i.test(h)) return h.replace(/<title[^>]*>[\s\S]*?<\/title>/i, () => t);
+  if (/<head[^>]*>/i.test(h)) return h.replace(/<head[^>]*>/i, (m) => m + '\n' + t);
+  return h;
+}
 // title: 브라우저 탭과 검색·공유에 보이는 제목 (주제명). 파일 이름은 index.html 그대로예요
 function ghWrap(a, title) {
   const pageTitle = String(title || '').replace(/\s+/g, ' ').trim().slice(0, 80) || waTitle(a);
@@ -1554,7 +1561,17 @@ async function viewWebapp(id) {
   };
   if (shown) show(shown);
   $('#waReload').addEventListener('click', () => shown && show(shown, $('#waName').textContent));
-  $('#waDl') && $('#waDl').addEventListener('click', () => saveBlob(new Blob([a.html], { type: 'text/html;charset=utf-8' }), `${fileName(a.title)}_웹앱.html`));
+  // ⬇ HTML: 웹앱 파일 그대로. 파일 이름과 파일 안의 제목은 위의 [페이지 제목 (주제명)] 칸을 따라가요
+  const pageTitle = () => (($('#ghTitle') && $('#ghTitle').value) || '').replace(/\s+/g, ' ').trim().slice(0, 80) || waTitle(a);
+  $('#waDl') && $('#waDl').addEventListener('click', () => {
+    const t = pageTitle();
+    saveBlob(new Blob([withTitle(a.html, t)], { type: 'text/html;charset=utf-8' }), `${fileName(t).replace(/[·.]+/g, '').replace(/_+/g, '_').replace(/^_|_$/g, '') || '웹앱'}.html`);
+  });
+  // 웹앱 칸 위의 이름도 주제명으로 (제목 칸을 고치면 바로 따라 바뀌어요)
+  if (a.html && $('#waName')) {
+    $('#waName').textContent = pageTitle();
+    $('#ghTitle') && $('#ghTitle').addEventListener('input', () => { $('#waName').textContent = pageTitle(); });
+  }
   const stage = $('#waStage');
   const full = (on) => { stage.classList.toggle('full', on); document.body.classList.toggle('wa-lock', on); $('#waFull').textContent = on ? '닫기 ✕' : '크게 보기'; };
   $('#waFull').addEventListener('click', () => full(!stage.classList.contains('full')));
