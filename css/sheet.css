@@ -6,7 +6,7 @@
 :root {
   --bg: #f7fbff; --paper: #ffffff; --ink: #18233d; --sub: #5b6884; --line: #e4edf8; --line2: #d2deef; --soft: #f1f7ff;
   --blue: #1d6ff2; --blue-ink: #ffffff; --blue-soft: #e7f1ff;
-  --data: #12804a; --web: #c2551a; --sec: #6a4fb3; --done: #0b8a53;
+  --data: #12804a; --web: #c2551a; --sec: #6a4fb3; --own: #1f6fb2; --done: #0b8a53;
   --mark: #ffc933; --mark-soft: #fff6d9; --mark-ink: #1b2130; --warn-ink: #6b4d00;
   --grad: linear-gradient(135deg, #2b8cff 0%, #1d6ff2 48%, #5b5ef6 100%);
   --grad-soft: linear-gradient(135deg, #e2f1ff 0%, #eeeaff 55%, #fff0f6 100%);
@@ -49,6 +49,11 @@ textarea.code { background: var(--soft); }
 .field-btn[aria-pressed="true"][data-f="data"] { background: color-mix(in srgb, var(--data) 9%, var(--paper)); }
 .field-btn[aria-pressed="true"][data-f="web"] { background: color-mix(in srgb, var(--web) 9%, var(--paper)); }
 .field-btn[aria-pressed="true"][data-f="sec"] { background: color-mix(in srgb, var(--sec) 9%, var(--paper)); }
+/* ④ 나만의 프로젝트 (분야가 4개라 2칸씩 놓아요) */
+.fields { grid-template-columns: repeat(2, 1fr); }
+@media (max-width: 560px) { .fields { grid-template-columns: 1fr; } }
+.field-btn[data-f="own"] strong { color: var(--own); }
+.field-btn[aria-pressed="true"][data-f="own"] { border-color: var(--own); background: color-mix(in srgb, var(--own) 9%, var(--paper)); }
 .msg { color: var(--web); }
 
 /* 문장·예시·프롬프트 상자 */
@@ -187,3 +192,13 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
 
 /* 더 밝게 (2026-11-26): 늘 밝은 화면 */
 :root { color-scheme: light; }
+
+/* 할 일을 내 프로젝트에 맞게 바꾸기 */
+.cz-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); font-size: .85rem; color: var(--sub); }
+.cz-box { margin: 0 0 12px; }
+.cz-box input { width: 100%; font-weight: 600; }
+.cz-orig { margin: 6px 0 0; font-size: .85rem; color: var(--sub); }
+.cz-hint { font-size: .85rem; color: var(--sub); }
+#addTask { margin-top: 10px; }
+.tag.mine { background: color-mix(in srgb, var(--own) 14%, var(--paper)); color: var(--own); flex: none; font-size: .75rem; font-weight: 700; padding: 2px 8px; }
+body.sb-view .cz-row, body.sb-view #addTask, body.sb-view .cz-hint { display: none; }

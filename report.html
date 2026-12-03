@@ -4,11 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>결과 보고서 · 멘토링 아카이브</title>
-<script src="config.js?v=20261202a"></script>
-<script src="js/weeks.js?v=20261202a"></script>
-<script src="js/mock.js?v=20261202a"></script>
-<script src="js/api.js?v=20261202a"></script>
-<script src="js/sheet-bridge.js?v=20261202a" data-week="6"></script>
+<script src="config.js?v=20261203b"></script>
+<script src="js/weeks.js?v=20261203b"></script>
+<script src="js/mock.js?v=20261203b"></script>
+<script src="js/api.js?v=20261203b"></script>
+<script src="js/sheet-bridge.js?v=20261203b" data-week="6"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <style>
@@ -136,7 +136,7 @@ h3 { font-size: 1rem; margin: 22px 0 8px; color: var(--rp); }
 }
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
-<link rel="stylesheet" href="css/sheet.css?v=20261202a">
+<link rel="stylesheet" href="css/sheet.css?v=20261203b">
 </head>
 <body>
 <main>
@@ -289,12 +289,24 @@ async function refreshAuto() {
       ['해결 방법', [t(ev3['s2.f1']), t(ev3['s2.f2'])].filter(Boolean).join('\n')],
       ['캠페인 핵심 기능', t(ev3['s3.feat'])],
     ];
+    if (picked.includes('own')) design.own = [
+      ['핵심 기능', ['f1', 'f2', 'f3', 'f4'].map((k) => t(ev3['o1.' + k])).filter(Boolean).map((q, i) => `${i + 1}. ${q}`).join('\n')],
+      ['입력 → 처리 → 출력', [t(ev3['o2.in']), t(ev3['o2.proc']), t(ev3['o2.out'])].filter(Boolean).join(' → ')],
+      ['화면과 진행 순서', t(ev3['o3.screen'])],
+    ];
+    // 학생이 활동지에서 직접 바꾸거나 추가한 할 일
+    const myRows = [];
+    [[3, st3, ev3], [4, st4, ev4]].forEach(([n, st, ev]) => {
+      Object.entries((st && st.custom) || {}).forEach(([id, c]) => { const v = t(ev[id + '.my']); if (v) myRows.push([`${n}주차 · ${t(c && c.title) || '바꾼 할 일'}`, v]); });
+      ((st && st.extra) || []).forEach((x) => { const v = t(ev[x.id + '.my']); if (v) myRows.push([`${n}주차 · ${t(x.title) || '추가한 할 일'}`, v]); });
+    });
+    if (myRows.length) design.my = myRows;
     const auto = {
       at: new Date().toISOString(), sid: me.sid || '', name: me.nickname || '', picked,
       w2: { who: t(a2.who), what: t(a2.what), goal: t(a2.goal), sentence: SheetBridge.carryFrom(a2).topic || '', submitted: !!(s2 && s2.submitted_at) },
       w3: { topic: t(a3.topic), ai: t(a3.aiFeedback), reflect: t(a3.reflect) },
       w4: { topic: t(a4.topic), ai: t(a4.aiFeedback), reflect: t(a4.reflect) },
-      io: { in: t(ev4['c3.in']) || t(ev3['w1.in']), proc: t(ev4['c3.proc']) || t(ev3['w1.rule']), out: t(ev4['c3.out']) || t(ev3['w1.out']) },
+      io: { in: t(ev4['c3.in']) || t(ev3['w1.in']) || t(ev3['o2.in']), proc: t(ev4['c3.proc']) || t(ev3['w1.rule']) || t(ev3['o2.proc']), out: t(ev4['c3.out']) || t(ev3['w1.out']) || t(ev3['o2.out']) },
       design,
       projects: mine.map((x) => ({ id: x.id, title: x.title, week: x.week, versions: x.versions, final_no: x.final_no })),
       weekly: mine.filter((x) => x.week).sort((a, b) => a.week - b.week || a.id - b.id).map((x) => ({ week: x.week, title: x.title, versions: x.versions, final: !!x.final_no })),
@@ -333,13 +345,14 @@ const autoChip = '<span class="chip auto">자동</span>';
 function render() {
   const A = D.auto, P = (A && A.proj) || null, view = SheetBridge.mode === 'view';
   const fieldName = (k) => FIELDN[k] || k;
+  const designTitle = (k) => (k === 'my' ? '내가 바꾸거나 추가한 할 일' : fieldName(k) + ' 설계');
   const noAuto = !A ? `<p class="warnbox">${SheetBridge.mode === 'preview' ? '멘토 미리보기예요. 학생으로 들어오면 활동지·코드에서 자동 칸이 채워져요.' : view ? '이 학생은 아직 자동 칸을 불러오지 않았어요.' : '자동 칸을 불러오면 여기에 채워져요.'}</p>` : '';
   const rows = (pairs) => pairs.map(([l, v, ph]) => `<tr><th>${esc(l)}</th>${cell(v, ph)}</tr>`).join('');
   const hids = (sec, pairs) => pairs.map(([l, v]) => hid(`${sec} · ${l}`, v)).join('');
   // 1. 기획
   const plan = A ? [['분야', (A.picked || []).map(fieldName).join(', '), '활동지에서 고른 분야'], ['누구를 위해', A.w2.who], ['무엇을 만들어', A.w2.what], ['무엇을 알아내거나 해결', A.w2.goal],
     ['입력', A.io.in], ['처리', A.io.proc], ['출력', A.io.out]] : [];
-  const designHTML = A ? Object.entries(A.design || {}).map(([k, pairs]) => `<h3>${esc(fieldName(k))} 설계 ${autoChip}</h3><div class="tscroll"><table class="atab"><tbody>${rows(pairs)}</tbody></table></div>${hids(fieldName(k), pairs)}`).join('') : '';
+  const designHTML = A ? Object.entries(A.design || {}).map(([k, pairs]) => `<h3>${esc(designTitle(k))} ${autoChip}</h3><div class="tscroll"><table class="atab"><tbody>${rows(pairs)}</tbody></table></div>${hids(fieldName(k), pairs)}`).join('') : '';
   const grow = A ? [['2주차 처음 기획', A.w2.sentence], ['3주차 (AI 피드백 반영)', [A.w3.topic, A.w3.reflect && '반영: ' + A.w3.reflect].filter(Boolean).join('\n')], ['4주차 (AI 피드백 반영)', [A.w4.topic, A.w4.reflect && '반영: ' + A.w4.reflect].filter(Boolean).join('\n')]] : [];
   // 2. 코드
   const projSel = A && A.projects.length ? `<div class="pick"><label class="lab" for="pidSel">대표 프로젝트 (보고서에 넣을 코드)</label>
@@ -439,10 +452,11 @@ async function shrink(file) {
 function renderPaper() {
   const A = D.auto || { picked: [], w2: {}, w3: {}, w4: {}, io: {}, design: {}, weekly: [] }, P = A.proj || null, fv = (k) => D.f[k] || '';
   const fieldName = (k) => FIELDN[k] || k;
+  const designTitle = (k) => (k === 'my' ? '내가 바꾸거나 추가한 할 일' : fieldName(k) + ' 설계');
   const td = (v, ph) => (empty(v) ? `<td class="ph">【${esc(ph)}】</td>` : `<td><pre style="font-family:inherit;font-size:inherit;white-space:pre-wrap;margin:0">${esc(v)}</pre></td>`);
   const kv = (pairs) => `<table><tbody>${pairs.map(([l, v, ph]) => `<tr><th>${esc(l)}</th>${td(v, ph || l)}</tr>`).join('')}</tbody></table>`;
   const name = `${A.name || $('sname').value || ''}${(A.sid || $('sid').value) ? ' / ' + (A.sid || $('sid').value) : ''}`;
-  const tools = ['파이썬 (멘토링 아카이브)', 'Gemini · ChatGPT', 'Colab'].concat((A.picked || []).includes('data') ? ['구글폼'] : []).join(', ');
+  const tools = ['파이썬 (멘토링 아카이브)', 'Gemini · ChatGPT'].concat((A.picked || []).includes('data') ? ['구글폼'] : []).join(', ');
   const webUrl = P && P.has_webapp ? (P.ghUrl || new URL('./#a' + P.id, location.href).href) : '';
   const img = (k, cap) => `<div><div class="box">${D.img[k] ? `<img src="${D.img[k]}" alt="">` : `[ 이미지 ]<br>${esc(cap)}`}</div><div class="cap">${esc(cap)}</div></div>`;
   $('paper').innerHTML = `
@@ -455,7 +469,7 @@ function renderPaper() {
     ${kv([['주제 (한 문장)', fv('topic'), '누구를 위해 / 무엇을 만들어 / 무엇을 알아내거나 해결'], ['누구를 위해', A.w2.who], ['무엇을 만들어', A.w2.what], ['알아내거나 해결할 것', A.w2.goal],
       ['입력', A.io.in, '어떤 데이터나 값을 받는지'], ['처리', A.io.proc, '어떤 계산이나 규칙을 쓰는지'], ['출력', A.io.out, '무엇을 보여 주는지'], ['핵심 기능', fv('core')]])}
     <p class="src">※ 자료 출처: 2주차 주제 정하기 → 3·4주차 설계 (입력 · 처리 · 출력)</p>
-    ${Object.entries(A.design || {}).map(([k, pairs], i) => `<h3>${i ? '' : '나. '}${esc(fieldName(k))} 설계</h3>${kv(pairs)}`).join('') || '<h3>나. 분야별 설계</h3>' + kv([['설계 내용', '', '설문 질문 · 규칙 표 · 캠페인 문제점과 해결 방법']])}
+    ${Object.entries(A.design || {}).map(([k, pairs], i) => `<h3>${i ? '' : '나. '}${esc(designTitle(k))}</h3>${kv(pairs)}`).join('') || '<h3>나. 분야별 설계</h3>' + kv([['설계 내용', '', '설문 질문 · 규칙 표 · 캠페인 문제점과 해결 방법']])}
     <h3>다. 기획 발전 과정</h3>
     <table><thead><tr><th>2주차 처음 기획</th><th>3~4주차 보완 후 (AI 피드백·멘토 피드백 반영)</th></tr></thead>
       <tbody><tr>${td(A.w2.sentence, '처음 구상했던 주제')}${td([A.w3.topic, A.w4.topic && A.w4.topic !== A.w3.topic ? A.w4.topic : ''].filter(Boolean).join('\n'), '바뀌거나 새로 추가된 내용')}</tr>
