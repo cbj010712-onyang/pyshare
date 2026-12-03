@@ -1334,3 +1334,16 @@ body.show-mode main > section { max-width: none !important; }
 .con-game-host.big .con-game-bar { max-width: 1100px; margin: 0 auto 8px; color: #c9d3e6; }
 
 .df-pre { margin: 8px 0 0; padding: 10px; max-height: 260px; overflow: auto; background: rgba(127, 127, 127, .12); color: inherit; border-radius: 8px; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre; }
+
+/* 웹앱 수정 요청 (학생) */
+.wa-fix { display: grid; gap: 8px; margin-top: 14px; }
+.wa-fix h3 { margin: 0; font-size: 16px; }
+.wa-fix textarea { width: 100%; resize: vertical; }
+.wa-fix .form-err:empty { display: none; }
+
+/* 웹앱 요청 기록 */
+.req-log { margin-top: 6px; font-size: 14px; }
+.req-log summary { cursor: pointer; font-weight: 700; }
+.req-log ol { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
+.req-log .rl-done { color: var(--green, #0b8a53); }
+.req-log .rl-wait { color: var(--blue, #2457c5); }

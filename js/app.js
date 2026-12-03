@@ -489,7 +489,7 @@ async function viewHome(tab = 'home') {
       ${reqs.length ? `<div class="panel req-panel" id="reqs"><h2>🖥 웹앱 요청 <span class="count">${reqs.length}</span></h2>
         <p class="muted small">먼저 요청한 순서예요. [웹앱 만들기]에서 프롬프트를 복사하면 학생 메모도 함께 들어가요.</p>
         <div class="req-rows">${reqs.map((p) => `<div class="req-row"><div class="rq-main"><b>${esc(p.title)}</b>
-            <span class="muted small">${p.sid ? esc(p.sid) + ' ' : ''}${esc(p.nickname)} · ${when(p.webapp_req_at)}${p.final_no ? ` · ★ 완성작 v${p.final_no}` : ' · 완성작 아님'}${p.has_webapp ? ' · 예전 웹앱 있음' : ''}</span>
+            <span class="muted small">${p.sid ? esc(p.sid) + ' ' : ''}${esc(p.nickname)} · ${when(p.webapp_req_at)}${p.final_no ? ` · ★ 완성작 v${p.final_no}` : ' · 완성작 아님'}${p.has_webapp ? ' · 웹앱 수정 요청' : ''}</span>
             ${p.webapp_req_note ? `<span class="req-note">${esc(p.webapp_req_note)}</span>` : ''}</div>
           <a class="btn primary small" href="#a${p.id}">🖥 웹앱 만들기</a></div>`).join('')}</div></div>` : ''}
       <div class="tools-row">
@@ -1361,6 +1361,14 @@ function waFrame(html) {
   f.srcdoc = html;
   return f;
 }
+// 웹앱 요청 기록 (새 것부터). 기록이 2개 이상이거나 끝난 요청이 있을 때만 보여요
+function reqLogHTML(log) {
+  const L = Array.isArray(log) ? log : [];
+  if (!L.length || (L.length === 1 && !L[0].done_at)) return '';
+  return `<details class="req-log"><summary>지난 요청 보기 <span class="muted small">${L.length}개</span></summary>
+    <ol>${L.map((r) => `<li><span class="muted small">${when(r.at)} · ${r.done_at ? `<b class="rl-done">완료</b> ${when(r.done_at)}` : '<b class="rl-wait">기다리는 중</b>'}</span>
+      <span class="req-note">${r.note ? esc(r.note) : '<span class="muted">따로 적은 메모 없음</span>'}</span></li>`).join('')}</ol></details>`;
+}
 // 학생이 직접 올린 GitHub Pages 주소를 웹앱 칸 안에 보여 주는 껍데기 (바깥 칸의 sandbox 가 안쪽에도 그대로 적용돼요)
 function urlWrap(url) {
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;background:#fff}iframe{display:block;border:0;width:100%;height:100%}</style></head><body><iframe src="${esc(url)}" title="웹앱" referrerpolicy="no-referrer"></iframe></body></html>`;
@@ -1383,6 +1391,7 @@ async function viewWebapp(id) {
   const bk = backTo(), canCode = a.mine || a.mentor;
   const stale = a.html && a.final_no && a.webapp_no && a.webapp_no !== a.final_no;
   const ghOk = !!(a.gh_url && GH_URL_RE.test(a.gh_url));
+  const waiting = reqState({ webapp_req_at: a.req_at, has_webapp: !!a.html, webapp_at: a.webapp_at }) === 'wait';   // 학생 요청이 아직 처리되지 않음
   const own = !a.html && ghOk;      // 멘토가 만든 웹앱은 없고, 학생이 직접 올린 주소만 있을 때
   $('#app').innerHTML = `<section class="webapp">
     <div class="week-nav"><a class="back" href="${esc(bk.href)}">← ${esc(bk.label)}</a><span class="grow"></span>
@@ -1393,9 +1402,9 @@ async function viewWebapp(id) {
       ${a.description ? `<p class="muted">${esc(a.description)}</p>` : ''}
       <p class="wa-meta">${a.final_no ? `<span class="badge final">★ 완성작</span>` : ''}${a.html ? `<span class="badge web">웹앱${a.webapp_no ? ` · v${a.webapp_no} 코드로 만듦` : ''}</span> <span class="muted small">${ago(a.webapp_at)}</span>` : own ? '<span class="badge web">직접 만든 웹앱</span> <span class="muted small">학생이 만들어 자기 GitHub에 올린 페이지예요</span>' : ''}</p>
     </div>
-    ${a.req_at ? `<div class="panel req-box ${reqState({ webapp_req_at: a.req_at, has_webapp: !!a.html, webapp_at: a.webapp_at })}"><b>${reqState({ webapp_req_at: a.req_at, has_webapp: !!a.html, webapp_at: a.webapp_at }) === 'wait' ? '🖥 웹앱 요청이 와 있어요' : '🖥 학생 요청 (웹앱을 올린 뒤)'}</b>
-      <span class="muted small">${when(a.req_at)}에 ${a.mine ? '요청했어요. 멘토가 만들고 있어요.' : '요청했어요.'}</span>
-      ${a.req_note ? `<p class="req-note">${esc(a.req_note)}</p>` : '<p class="muted small">따로 적은 메모는 없어요.</p>'}${mentor && a.req_note ? '<p class="muted small">이 메모는 변환 프롬프트에 함께 들어가요.</p>' : ''}</div>` : ''}
+    ${a.req_at ? `<div class="panel req-box ${reqState({ webapp_req_at: a.req_at, has_webapp: !!a.html, webapp_at: a.webapp_at })}"><b>${reqState({ webapp_req_at: a.req_at, has_webapp: !!a.html, webapp_at: a.webapp_at }) === 'wait' ? (a.html ? (a.mine ? '🖥 수정 요청을 보냈어요' : '🖥 웹앱을 고쳐 달라는 요청이 와 있어요') : '🖥 웹앱 요청이 와 있어요') : '🖥 학생 요청 (웹앱을 올린 뒤)'}</b>
+      <span class="muted small">${when(a.req_at)}에 ${a.mine ? (a.html && waiting ? '보냈어요. 멘토가 고치고 있어요.' : '요청했어요. 멘토가 만들고 있어요.') : '요청했어요.'}</span>
+      ${a.req_note ? `<p class="req-note">${esc(a.req_note)}</p>` : '<p class="muted small">따로 적은 메모는 없어요.</p>'}${mentor && a.req_note ? '<p class="muted small">이 메모는 변환 프롬프트에 함께 들어가요.</p>' : ''}${mentor ? reqLogHTML(a.req_log) : ''}</div>` : mentor ? reqLogHTML(a.req_log) : ''}
     <p class="gh-line" id="ghLine" hidden><a class="btn small" id="ghOpen" target="_blank" rel="noopener">GitHub 페이지로 열기 ↗</a><span class="muted small">${own ? '아래 화면에서 잘 안 되면(저장 기능 등) 이 버튼으로 새 탭에서 열어요' : '로그인 없이 누구나 열 수 있는 주소예요'}</span></p>
     ${mentor ? `<details class="panel wa-tools" ${a.html ? '' : 'open'}><summary><b>웹앱 만들기·바꾸기</b> <span class="muted small">멘토만 보여요</span></summary>
       ${stale ? `<p class="warnline">이 웹앱은 v${a.webapp_no} 코드로 만들었는데, 지금 완성작은 v${a.final_no}예요. 새로 만들면 좋아요.</p>` : ''}
@@ -1414,7 +1423,8 @@ async function viewWebapp(id) {
     ${a.mine || mentor ? `<details class="panel wa-tools gh-own" ${a.mine && !a.gh_url ? 'open' : ''}><summary><b>${a.html ? '내 GitHub에 올리기' : '내가 만든 웹앱 올리기'}</b> <span class="muted small">${a.mine ? (a.html ? '로그인 없이 누구에게나 보여 줄 수 있는 내 주소 만들기' : '직접 만든 웹앱을 내 GitHub에 올리고, 주소를 알려 줘요') : '학생이 자기 GitHub에 올리는 방법 (학생에게도 보여요)'}</span></summary>
       <ol class="wa-steps">
         ${a.html ? `<li><b>파일 받기</b> · 웹앱을 안전한 칸(sandbox)으로 감싼 파일이에요. 파일 이름은 <code>index.html</code> 그대로 둬요.
-          <div class="wa-row"><button class="btn" id="ghMyDl">⬇ index.html 받기</button><button class="btn" id="ghMyCopy">내용 복사</button></div></li>`
+          <div class="wa-row"><button class="btn" id="ghMyDl">⬇ index.html 받기</button><button class="btn" id="ghMyCopy">내용 복사</button></div>
+          ${a.mine && S.me.sid && String(a.html).includes(String(S.me.sid)) ? '<p class="form-err" id="ghSidWarn">이 웹앱에는 내 학번이 적혀 있어요. GitHub에 올리면 누구나 볼 수 있으니, 올리기 전에 멘토에게 학번을 빼 달라고 해요.</p>' : ''}</li>`
         : `<li><b>웹앱 파일 준비하기</b> · 내가 만든 웹앱의 첫 화면 파일 이름을 <code>index.html</code>로 해요. CSS·JS·그림 파일이 따로 있으면 같은 폴더에 함께 둬요.
           <span class="muted small">이름·학번·전화번호 같은 개인정보나 비밀번호·API 키는 웹앱 안에 넣지 않아요.</span></li>`}
         <li><b>저장소 만들기</b> · <a href="https://github.com/" target="_blank" rel="noopener">github.com</a>에 로그인하고(없으면 가입) 오른쪽 위 <b>+ → New repository</b> → 이름을 적고(예: <code>my-webapp</code>) <b>Public</b>을 고른 뒤 <b>Create repository</b>.</li>
@@ -1443,7 +1453,33 @@ async function viewWebapp(id) {
         <span class="grow"></span>${canCode && a.html ? '<button class="btn tiny" id="waDl" title="저장된 웹앱을 .html 파일로 받아요">⬇ HTML</button>' : ''}<button class="btn tiny" id="waReload" ${a.html ? '' : 'hidden'}>처음부터</button><button class="btn tiny" id="waFull" ${a.html ? '' : 'hidden'}>크게 보기</button></div>
       <div class="wa-body" id="waBody">${a.html || own ? '' : `<div class="wa-empty"><b>${a.mine && !a.req_at ? '아직 웹앱이 없어요' : '웹앱을 만드는 중이에요'}</b><p class="muted">${mentor ? '위의 [웹앱 만들기·바꾸기]에서 올려 주세요. 학생이 직접 만든 웹앱 주소를 올릴 수도 있어요.' : a.mine ? (a.req_at ? '멘토가 이 코드를 웹앱으로 바꿔서 올려 줄 거예요. 직접 만든 웹앱이 있으면 위의 [내가 만든 웹앱 올리기]에서 주소를 알려 줘요.' : '코드 화면에서 [웹앱 요청]을 누르거나, 직접 만든 웹앱이 있으면 위의 [내가 만든 웹앱 올리기]에서 주소를 알려 줘요.') : '멘토가 이 코드를 웹앱으로 바꿔서 올려 줄 거예요. 조금만 기다려 주세요.'}</p></div>`}</div>
     </div>
+    ${a.mine && a.html ? `<div class="panel wa-fix" id="waFix">
+      <h3>${waiting ? '멘토에게 보낸 수정 요청' : '웹앱을 써 보고, 바꾸고 싶은 점을 적어요'}</h3>
+      <p class="muted small">${waiting ? `${when(a.req_at)}에 보냈어요. 멘토가 웹앱을 다시 올리면 "완료"로 바뀌어요. 내용을 고쳐서 다시 보낼 수 있어요.` : '보내면 멘토 화면의 "웹앱 요청"에 떠요. 화면 모양, 글자, 색, 버튼 위치처럼 보이는 것을 적어요.'}</p>
+      <label class="sr" for="fxNote">수정 요청 내용</label>
+      <textarea id="fxNote" rows="4" maxlength="500" placeholder="예) 결과 글씨를 더 크게 해 주세요. 눈 오는 날 그림도 넣어 주세요. 버튼 색을 초록색으로 바꾸고 싶어요.">${waiting ? esc(a.req_note || '') : ''}</textarea>
+      <div class="wa-row"><button class="btn primary" id="fxSend">${waiting ? '고쳐서 다시 보내기' : '수정 요청 보내기'}</button>${waiting ? '<button class="btn ghost" id="fxCancel">요청 거두기</button>' : ''}<span class="muted small" id="fxCount"></span></div>
+      <p class="form-err" id="fxErr" role="alert"></p>
+      <p class="muted small">규칙이나 계산을 바꾸고 싶으면(예: 새 규칙 추가) 먼저 내 파이썬 코드를 고쳐서 저장한 뒤 요청해요. 웹앱은 내 코드의 동작을 그대로 따라요.</p>
+      ${reqLogHTML(a.req_log)}
+    </div>` : ''}
   </section>`;
+  if ($('#fxSend')) {
+    const note = $('#fxNote'), fErr = $('#fxErr');
+    const cnt = () => { $('#fxCount').textContent = `${note.value.length}/500`; };
+    note.addEventListener('input', () => { cnt(); fErr.textContent = ''; }); cnt();
+    const send = async (cancel, btn) => {
+      const v = note.value.trim();
+      if (!cancel && v.length < 5) { fErr.textContent = '바꾸고 싶은 점을 한 문장 이상 적어 주세요.'; note.focus(); return; }
+      btn.disabled = true; fErr.textContent = '';
+      try {
+        await call('cs_webapp_request', { p_id: id, p_note: cancel ? null : v, p_cancel: !!cancel });
+        toast(cancel ? '요청을 거뒀어요' : '수정 요청을 보냈어요. 멘토가 확인할 거예요', 'good'); S.list = null; S.seq++; viewWebapp(id);
+      } catch (err) { fErr.textContent = err.message || '보내지 못했어요.'; btn.disabled = false; }
+    };
+    $('#fxSend').addEventListener('click', (e) => send(false, e.currentTarget));
+    $('#fxCancel') && $('#fxCancel').addEventListener('click', (e) => send(true, e.currentTarget));
+  }
   let shown = a.html || (own ? urlWrap(a.gh_url) : '');
   const show = (html, label) => {
     shown = html; $('#waBody').innerHTML = ''; $('#waBody').appendChild(waFrame(html));

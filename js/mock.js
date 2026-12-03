@@ -286,7 +286,8 @@ for i in range(1, 10):
       }
       return { id: p.id, title: p.title, description: p.description, week: p.week ?? null, nickname: m.nickname, mine, mentor: w.mentor,
         final_no: p.final_no ?? null, final_at: p.final_at ?? null, html: p.webapp ?? null, webapp_no: p.webapp_no ?? null, webapp_at: p.webapp_at ?? null,
-        req_at: mine || w.mentor ? p.webapp_req_at ?? null : null, req_note: mine || w.mentor ? p.webapp_req_note ?? null : null, gh_url: p.webapp_url ?? null };
+        req_at: mine || w.mentor ? p.webapp_req_at ?? null : null, req_note: mine || w.mentor ? p.webapp_req_note ?? null : null, gh_url: p.webapp_url ?? null,
+        req_log: mine || w.mentor ? (p.req_log || []).slice().reverse().slice(0, 30) : null };
     },
     cs_webapp_link({ p_code, p_id, p_url }) {
       const w = who(p_code); let p;
@@ -299,9 +300,13 @@ for i in range(1, 10):
     cs_webapp_request({ p_code, p_id, p_note, p_cancel }) {
       openOnly(p_code);
       const p = owner(p_code, p_id);
-      if (p_cancel) { p.webapp_req_at = null; p.webapp_req_note = null; save(); return { ok: true, canceled: true }; }
+      if (p_cancel) { p.webapp_req_at = null; p.webapp_req_note = null; p.req_log = (p.req_log || []).filter((r) => r.done_at); save(); return { ok: true, canceled: true }; }
       if (String(p_note || '').length > 500) err('요청 메모는 500글자까지예요.');
-      p.webapp_req_at = now(); p.webapp_req_note = String(p_note || '').trim() || null; save();
+      p.webapp_req_at = now(); p.webapp_req_note = String(p_note || '').trim() || null;
+      p.req_log = p.req_log || [];
+      const open = p.req_log.find((r) => !r.done_at);
+      if (open) { open.note = String(p_note || '').trim(); open.at = p.webapp_req_at; } else p.req_log.push({ note: String(p_note || '').trim(), at: p.webapp_req_at, done_at: null });
+      save();
       return { ok: true, req_at: p.webapp_req_at };
     },
     cs_m_webapp_save({ p_code, p_id, p_html, p_no }) {
@@ -310,7 +315,9 @@ for i in range(1, 10):
       if (!String(p_html || '').trim()) { p.webapp = null; p.webapp_no = null; p.webapp_at = null; save(); return { ok: true, deleted: true }; }
       if (String(p_html).length > 600000) err('웹앱 HTML이 너무 커요 (60만 글자까지).');
       if (p_no != null && !ver(p.id, Number(p_no))) err('그 버전을 찾을 수 없어요.');
-      p.webapp = String(p_html); p.webapp_no = p_no == null ? null : Number(p_no); p.webapp_at = now(); save();
+      p.webapp = String(p_html); p.webapp_no = p_no == null ? null : Number(p_no); p.webapp_at = now();
+      (p.req_log || []).forEach((r) => { if (!r.done_at) r.done_at = p.webapp_at; });
+      save();
       return { ok: true, webapp_no: p.webapp_no };
     },
     cs_finalize({ p_code, p_id, p_no }) {
