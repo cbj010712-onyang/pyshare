@@ -206,7 +206,7 @@ for i in range(1, 10):
     err('로그인 정보가 맞지 않아요. 다시 로그인해 주세요.');
   }
   const filesOf = (mid) => db.files.filter((f) => f.member_id === mid).sort((a, b) => a.name.localeCompare(b.name))
-    .map((f) => ({ name: f.name, content: f.content, size: new TextEncoder().encode(f.content).length, updated_at: f.updated_at }));
+    .map((f) => ({ name: f.name, content: f.content, b64: !!f.b64, size: f.b64 ? Math.floor(f.content.length * 3 / 4) : new TextEncoder().encode(f.content).length, updated_at: f.updated_at }));
   function mentorOnly(code) { if (!who(code).mentor) err('멘토만 할 수 있어요.'); }
   function canSee(code, id) {
     const w = who(code); const p = proj(id);
@@ -297,6 +297,36 @@ for i in range(1, 10):
       if (u.length > 200 || !/^https:\/\/[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?\.github\.io\/[A-Za-z0-9._~\/-]*$/.test(u)) err('https://내아이디.github.io/저장소이름/ 모양의 주소만 저장할 수 있어요.');
       p.webapp_url = u; save(); return { ok: true, url: u };
     },
+    // ---- 피드백에 답하기, 친구 감상 카드 ----
+    cs_feedback_reply({ p_code, p_fid, p_kind, p_body }) {
+      const f = db.feedback.find((x) => x.id === Number(p_fid)); if (!f) err('피드백을 찾을 수 없어요. 지워졌을 수 있어요.');
+      owner(p_code, f.project_id); openOnly(p_code);
+      const b = String(p_body || '').trim();
+      if (p_kind == null) { f.reply = null; f.reply_kind = null; f.reply_at = null; f.reply_seen = false; save(); return { ok: true, deleted: true }; }
+      if (!['done', 'ask'].includes(p_kind)) err('답의 종류를 골라 주세요.');
+      if (b.length > 300) err('답은 300글자까지예요.');
+      if (p_kind === 'ask' && !b) err('무엇이 궁금한지 한 줄로 적어 주세요.');
+      f.reply = b || null; f.reply_kind = p_kind; f.reply_at = now(); f.reply_seen = false; save(); return { ok: true };
+    },
+    cs_react({ p_code, p_id, p_good, p_ask }) {
+      const w = who(p_code); if (w.mid == null) err('감상은 학생으로 들어와서 남겨요.');
+      const p = proj(p_id); if (p && p.member_id === w.mid) err('내 작품에는 감상을 남길 수 없어요.');
+      const g = String(p_good || '').trim(), a = String(p_ask || '').trim();
+      db.reactions = db.reactions || [];
+      if (!g && !a) { db.reactions = db.reactions.filter((r) => !(r.project_id === Number(p_id) && r.member_id === w.mid)); save(); return { ok: true, deleted: true }; }
+      F.cs_webapp({ p_code, p_id });
+      if (g.length > 200 || a.length > 200) err('한 칸에 200글자까지예요.');
+      const old = db.reactions.find((r) => r.project_id === Number(p_id) && r.member_id === w.mid);
+      if (old) { old.good = g; old.ask = a; old.created_at = now(); } else db.reactions.push({ project_id: Number(p_id), member_id: w.mid, good: g, ask: a, created_at: now() });
+      save(); return { ok: true };
+    },
+    cs_reactions({ p_code, p_id }) {
+      const w = who(p_code); const a = F.cs_webapp({ p_code, p_id });
+      const all = (db.reactions || []).filter((r) => r.project_id === Number(p_id)).sort((x, y) => String(x.created_at).localeCompare(String(y.created_at)));
+      const me = all.find((r) => r.member_id === w.mid);
+      return { count: all.length, mine: me ? { good: me.good, ask: me.ask, at: me.created_at } : null,
+        list: w.mentor || a.mine ? all.map((r) => ({ nickname: member(r.member_id).nickname, sid: w.mentor ? member(r.member_id).sid : null, good: r.good, ask: r.ask, at: r.created_at })) : null };
+    },
     cs_webapp_request({ p_code, p_id, p_note, p_cancel }) {
       openOnly(p_code);
       const p = owner(p_code, p_id);
@@ -348,6 +378,10 @@ for i in range(1, 10):
             feedback: w.mentor ? db.feedback.filter((f) => f.project_id === p.id).length : 0,
             fb_last_no: w.mentor ? Math.max(0, ...db.feedback.filter((f) => f.project_id === p.id).map((f) => f.version_no || 0)) : null,
             fb_skip_no: w.mentor ? p.fb_skip_no ?? null : null,
+            fb_replies: w.mentor ? db.feedback.filter((f) => f.project_id === p.id && f.reply_at && !f.reply_seen).length : 0,
+            fb_reply_at: w.mentor ? (db.feedback.filter((f) => f.project_id === p.id && f.reply_at && !f.reply_seen).map((f) => f.reply_at).sort().pop() || null) : null,
+            fb_asks: w.mentor ? db.feedback.filter((f) => f.project_id === p.id && f.reply_kind === 'ask' && !f.reply_seen).length : 0,
+            reactions: w.mentor || mine ? (db.reactions || []).filter((r) => r.project_id === p.id).length : 0,
             created_at: w.mentor ? p.created_at : null,
           };
         });
@@ -355,7 +389,8 @@ for i in range(1, 10):
     cs_get({ p_code, p_id }) {
       const c = canSee(p_code, p_id); const p = c.p; const v = latest(p.id);
       const fb = (c.mine || c.mentor)
-        ? db.feedback.filter((f) => f.project_id === p.id).sort((a, b) => b.id - a.id).map((f) => ({ id: f.id, version_no: f.version_no, body: f.body, seen: f.seen, created_at: f.created_at }))
+        ? db.feedback.filter((f) => f.project_id === p.id).sort((a, b) => b.id - a.id).map((f) => ({ id: f.id, version_no: f.version_no, body: f.body, seen: f.seen, created_at: f.created_at,
+            reply: f.reply ?? null, reply_kind: f.reply_kind ?? null, reply_at: f.reply_at ?? null, reply_seen: !!f.reply_seen }))
         : null;
       const r = {
         id: p.id, title: p.title, description: p.description, shared: p.shared, week: p.week ?? null, nickname: member(p.member_id).nickname,
@@ -368,6 +403,7 @@ for i in range(1, 10):
         feedback: fb,
       };
       if (c.mine) { db.feedback.forEach((f) => { if (f.project_id === p.id) f.seen = true; }); save(); }
+      if (c.mentor) { db.feedback.forEach((f) => { if (f.project_id === p.id && f.reply_at) f.reply_seen = true; }); save(); }
       return r;
     },
     cs_version({ p_code, p_id, p_no }) {
@@ -518,16 +554,22 @@ for i in range(1, 10):
     cs_files({ p_code }) { const w = who(p_code); return w.mid == null ? [] : filesOf(w.mid); },
     cs_project_files({ p_code, p_id }) { const c = canSee(p_code, p_id); return c.mine || c.mentor ? filesOf(c.p.member_id) : []; },
     cs_m_files({ p_code, p_mid }) { mentorOnly(p_code); return filesOf(Number(p_mid)); },
-    cs_file_save({ p_code, p_name, p_content }) {
+    cs_file_save({ p_code, p_name, p_content, p_b64 }) {
       openOnly(p_code);
       const w = who(p_code); if (w.mid == null) err('학생만 파일을 올릴 수 있어요.');
       const n = String(p_name || '').trim();
-      if (!/^[^/\\:*?"<>|]{1,60}\.(csv|tsv|txt|json|jsonl|md|xml|yaml|yml)$/i.test(n) || n.startsWith('.')) err('올릴 수 없는 파일이에요. CSV, TSV, TXT, JSON, JSONL, MD, XML, YAML 파일만 올릴 수 있어요 (이름은 60글자까지).');
-      if (!String(p_content || '').trim()) err('빈 파일이에요.');
-      if (new TextEncoder().encode(p_content).length > 300 * 1024) err('파일이 너무 커요. 300KB까지 올릴 수 있어요.');
+      if (p_b64) {
+        if (!/^[^/\\:*?"<>|]{1,60}\.(png|jpg|jpeg|gif|bmp)$/i.test(n) || n.startsWith('.')) err('그림은 PNG, JPG, GIF, BMP 파일만 올릴 수 있어요 (이름은 60글자까지).');
+        if (!/^[A-Za-z0-9+/]+=*$/.test(String(p_content || ''))) err('그림 파일을 읽지 못했어요.');
+        if (String(p_content).length > 410 * 1024) err('그림이 너무 커요. 300KB까지 올릴 수 있어요.');
+      } else {
+        if (!/^[^/\\:*?"<>|]{1,60}\.(csv|tsv|txt|json|jsonl|md|xml|yaml|yml)$/i.test(n) || n.startsWith('.')) err('올릴 수 없는 파일이에요. CSV, TSV, TXT, JSON, JSONL, MD, XML, YAML 파일과 그림(PNG, JPG, GIF, BMP)만 올릴 수 있어요 (이름은 60글자까지).');
+        if (!String(p_content || '').trim()) err('빈 파일이에요.');
+        if (new TextEncoder().encode(p_content).length > 300 * 1024) err('파일이 너무 커요. 300KB까지 올릴 수 있어요.');
+      }
       const old = db.files.find((f) => f.member_id === w.mid && f.name === n);
       if (!old && db.files.filter((f) => f.member_id === w.mid).length >= 10) err('파일은 10개까지 올릴 수 있어요. 쓰지 않는 파일을 지워 주세요.');
-      if (old) { old.content = p_content; old.updated_at = now(); } else db.files.push({ member_id: w.mid, name: n, content: p_content, updated_at: now() });
+      if (old) { old.content = p_content; old.b64 = !!p_b64; old.updated_at = now(); } else db.files.push({ member_id: w.mid, name: n, content: p_content, b64: !!p_b64, updated_at: now() });
       save(); return { ok: true, name: n };
     },
     cs_file_delete({ p_code, p_name }) {

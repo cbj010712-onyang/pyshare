@@ -541,8 +541,14 @@ async function init(indexURL, stdlibJs) {
 function putFiles(files) {
   for (const f of Array.isArray(files) ? files : []) {
     const name = String(f && f.name || '');
-    if (!/^[^/\\:*?"<>|]{1,80}\.(csv|txt|tsv|json|jsonl|md|xml|yaml|yml)$/i.test(name) || name.startsWith('.')) continue;
-    try { py.FS.writeFile(name, String(f.text ?? ''), { encoding: 'utf8' }); } catch (e) {}
+    if (!/^[^/\\:*?"<>|]{1,80}\.(csv|txt|tsv|json|jsonl|md|xml|yaml|yml|png|jpg|jpeg|gif|bmp)$/i.test(name) || name.startsWith('.')) continue;
+    try {
+      if (f.b64) {     // 그림: base64 글자 → 바이트
+        const s = atob(String(f.text || '')), u = new Uint8Array(s.length);
+        for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+        py.FS.writeFile(name, u);
+      } else py.FS.writeFile(name, String(f.text ?? ''), { encoding: 'utf8' });
+    } catch (e) {}
   }
 }
 

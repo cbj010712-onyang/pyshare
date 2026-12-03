@@ -95,7 +95,12 @@ const PyGame = (() => {
           ask_input: (p) => askInput(String(p || '')),
         });
         if (d.font) { py.FS.writeFile('/tmp/_ps_kfont.ttf', new Uint8Array(d.font)); }
-        for (const f of d.files || []) { try { py.FS.writeFile(String(f.name), String(f.text)); } catch (e) { /* 이름이 이상한 파일은 건너뛰어요 */ } }
+        for (const f of d.files || []) {
+          try {
+            if (f.b64) { const s = atob(String(f.text)), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); py.FS.writeFile(String(f.name), u); }   // 그림
+            else py.FS.writeFile(String(f.name), String(f.text));
+          } catch (e) { /* 이름이 이상한 파일은 건너뛰어요 */ }
+        }
         await py.runPythonAsync(d.prelude);
         if (!d.font) post({ t: 'sys', s: '한글 글꼴 파일(fonts/NanumGothic-Regular.ttf)을 찾지 못해서 한글이 네모로 보일 수 있어요.\n' });
         if (d.pip && d.pip.length) {
@@ -183,7 +188,7 @@ const PyGame = (() => {
         const font = await loadFont();
         if (closed) return;
         f.contentWindow.postMessage({ t: 'run', code: pip.code, pip: pip.names, prelude: PRELUDE, font: font ? font.slice(0) : null,
-          files: (opt.files || []).map((x) => ({ name: String(x.name), text: String(x.text) })) }, '*');
+          files: (opt.files || []).map((x) => ({ name: String(x.name), text: String(x.text), b64: !!x.b64 })) }, '*');
       } else if (d.t === 'size') {
         const h = Math.max(60, Math.min(Number(d.h) || 0, 4000));
         f.style.height = h + 'px';
@@ -252,7 +257,7 @@ HINTS = {
     'IndexError': '리스트 범위를 벗어났어요. 번호는 0부터 시작하고, 마지막 번호는 len() - 1이에요.',
     'KeyError': '없는 키(이름)를 찾았어요. 딕셔너리의 키 철자를 확인해 보세요.',
     'AttributeError': '그 자료에는 그런 기능(메서드)이 없어요. 철자나 자료형을 확인해 보세요.',
-    'FileNotFoundError': '파일을 찾지 못했어요. 게임 화면에서는 그림·소리 파일을 불러올 수 없어요. pygame.draw 로 직접 그려 보세요.',
+    'FileNotFoundError': '파일을 찾지 못했어요. 그림은 편집기 위 [데이터]에 올린 뒤, 올린 이름 그대로 pygame.image.load("이름.png")로 불러와요. 소리 파일은 아직 쓸 수 없어요.',
     'ModuleNotFoundError': '그 모듈이 없어요. 코드 맨 위에 pip install 이름 한 줄을 적고 다시 실행해 보세요.',
 }
 

@@ -157,6 +157,29 @@ const backTo = () => S.back || { href: '#home', label: '홈' };
 const SHARE_MODES = { all: '주차별 모두', final: '완성작만', none: '안 보임' };
 const finalBadge = (p) => (p.final_no ? `<span class="badge final">★ 완성작 v${p.final_no}</span>` : '');
 // 친구 완성작 카드: 코드 대신 웹앱으로 열려요
+// 멘토 홈 "최근 바뀐 것": 안 본 피드백 답(기간 상관없이) + 지난 24시간의 새 버전·웹앱 요청·활동지 제출
+function recentHTML(L, sheets, members) {
+  const DAY = 86400000, now = Date.now(), fresh = (t) => t && now - new Date(t) < DAY;
+  const who = (p) => `${p.sid ? esc(p.sid) + ' ' : ''}${esc(p.nickname)}`;
+  const items = [];
+  L.forEach((p) => {
+    if (p.fb_replies > 0) items.push({ t: p.fb_reply_at, hot: p.fb_asks > 0, href: `#p${p.id}`, icon: p.fb_asks > 0 ? '❓' : '💬', text: `<b>${who(p)}</b> · ${esc(p.title)}`, tail: p.fb_asks > 0 ? '피드백에 질문을 남겼어요' : '피드백을 반영했다고 답했어요' });
+    if (reqState(p) === 'wait' && fresh(p.webapp_req_at)) items.push({ t: p.webapp_req_at, href: `#a${p.id}`, icon: '🖥', text: `<b>${who(p)}</b> · ${esc(p.title)}`, tail: p.has_webapp ? '웹앱 수정을 요청했어요' : '웹앱을 요청했어요' });
+    if (fresh(p.updated_at) && (p.versions || 0) > 0) items.push({ t: p.updated_at, href: `#p${p.id}`, icon: '✏️', text: `<b>${who(p)}</b> · ${esc(p.title)}`, tail: (p.versions || 0) > 1 ? `v${p.versions}까지 저장했어요` : '새 코드를 만들었어요' });
+  });
+  (sheets || []).forEach((x) => {
+    if (!fresh(x.submitted_at)) return;
+    const m = (members || []).find((q) => q.id === x.member_id); if (!m) return;
+    const w = weekOf(x.week);
+    items.push({ t: x.submitted_at, href: w && w.sheet ? `${w.sheet}?member=${m.id}` : `#w${x.week}`, icon: '📝', text: `<b>${m.sid ? esc(m.sid) + ' ' : ''}${esc(m.nickname)}</b>`, tail: `${x.week}주차 ${w ? esc(sheetName(w)) : '활동지'}${josa(w ? sheetName(w) : '활동지', '을', '를')} 제출했어요` });
+  });
+  if (!items.length) return '';
+  items.sort((a, b) => (b.hot ? 1 : 0) - (a.hot ? 1 : 0) || new Date(b.t) - new Date(a.t));
+  const shown = items.slice(0, 12);
+  return `<details class="panel recent" id="recent" open><summary><h2>🔔 최근 바뀐 것 <span class="count">${items.length}</span></h2><span class="muted small">지난 24시간 · 안 본 피드백 답</span></summary>
+    <ul class="recent-list">${shown.map((x) => `<li class="${x.hot ? 'hot' : ''}"><a href="${x.href}"><span class="rc-i" aria-hidden="true">${x.icon}</span><span class="rc-t">${x.text} <span class="rc-tail">${x.tail}</span></span><span class="muted small rc-w">${ago(x.t)}</span></a></li>`).join('')}</ul>
+    ${items.length > shown.length ? `<p class="muted small">그 밖에 ${items.length - shown.length}개가 더 있어요.</p>` : ''}</details>`;
+}
 // 웹앱이 있는지: 멘토가 만든 웹앱 또는 학생이 직접 올린 GitHub Pages 주소
 const hasApp = (p) => !!(p && (p.has_webapp || p.gh_url));
 function appCard(p) {
@@ -486,6 +509,7 @@ async function viewHome(tab = 'home') {
         ${stat('웹앱 요청', `${reqs.length}<small>개</small>`, reqs.length ? '아래 목록에서 만들어요' : '기다리는 요청 없음')}
         ${stat('완성작', `${finals.length}<small>개</small>`, `웹앱 ${finals.filter(hasApp).length}개`)}
       </div>
+      ${recentHTML(L, sheets, act)}
       ${reqs.length ? `<div class="panel req-panel" id="reqs"><h2>🖥 웹앱 요청 <span class="count">${reqs.length}</span></h2>
         <p class="muted small">먼저 요청한 순서예요. [웹앱 만들기]에서 프롬프트를 복사하면 학생 메모도 함께 들어가요.</p>
         <div class="req-rows">${reqs.map((p) => `<div class="req-row"><div class="rq-main"><b>${esc(p.title)}</b>
@@ -924,8 +948,8 @@ async function resultFiles(who, projects, sheets, opt, tick) {
   }
   if (opt.data) {
     const fs = (await call(who.mid ? 'cs_m_files' : 'cs_files', who.mid ? { p_mid: who.mid } : {})) || []; tick();
-    if (fs.length) notes.push('', '올린 데이터 파일 (CSV)');
-    fs.forEach((f) => { files.push({ name: `${root}데이터/${fileName(f.name)}`, data: '\uFEFF' + f.content }); notes.push(`  데이터/${fileName(f.name)}`); });
+    if (fs.length) notes.push('', '올린 데이터 파일');
+    fs.forEach((f) => { files.push({ name: `${root}데이터/${fileName(f.name)}`, data: f.b64 ? MiniZip.fromDataUrl('data:application/octet-stream;base64,' + f.content) : (isTable(f.name) ? '\uFEFF' : '') + f.content }); notes.push(`  데이터/${fileName(f.name)}`); });
   }
   files.unshift({ name: `${root}읽어 보세요.txt`, data: notes.join('\r\n') });
   return files;
@@ -1297,20 +1321,28 @@ function webappPanel(mine) {
 // (같은 github.io 주소라도 웹앱 코드가 멘토링 아카이브 로그인 정보를 읽지 못하게)
 const ghPath = (id) => `apps/p${id}.html`;
 const ghUrl = (id) => new URL(ghPath(id), location.href).href.replace(/#.*$/, '');
-function ghWrap(a) {
+// 웹앱 안에 적힌 제목(<title>)을 꺼내요. 없으면 프로젝트 이름
+function waTitle(a) {
+  const m = String(a.html || '').match(/<title[^>]*>([^<]{1,120})<\/title>/i);
+  const t = m ? m[1].replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim() : '';
+  return t || String(a.title || '웹앱');
+}
+// title: 브라우저 탭과 검색·공유에 보이는 제목 (주제명). 파일 이름은 index.html 그대로예요
+function ghWrap(a, title) {
+  const pageTitle = String(title || '').replace(/\s+/g, ' ').trim().slice(0, 80) || waTitle(a);
   const src = String(a.html || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;');
   return `<!doctype html>
 <html lang="ko">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(a.title)} · 웹앱</title>
+<title>${esc(pageTitle)}</title>
 <meta name="description" content="${esc(a.nickname)} 학생이 파이썬으로 만든 프로젝트를 웹앱으로 바꿨어요 (멘토링 아카이브)">
 <style>html,body{margin:0;height:100%;background:#fff}iframe{display:block;border:0;width:100%;height:100%}</style>
 </head>
 <body>
 <!-- 멘토링 아카이브에서 만든 파일이에요. 웹앱은 격리된 칸(sandbox) 안에서만 돌아가요. -->
-<iframe sandbox="${WA_SANDBOX}" referrerpolicy="no-referrer" title="${esc(a.title)}" srcdoc="${src}"></iframe>
+<iframe sandbox="${WA_SANDBOX}" allow="geolocation" referrerpolicy="no-referrer" title="${esc(pageTitle)}" srcdoc="${src}"></iframe>
 </body>
 </html>
 `;
@@ -1358,8 +1390,39 @@ function waFrame(html) {
   f.setAttribute('sandbox', WA_SANDBOX);
   f.setAttribute('title', '웹앱');
   f.setAttribute('referrerpolicy', 'no-referrer');
+  f.setAttribute('allow', 'geolocation');      // 웹앱이 "내 위치"를 물어볼 수 있게 (브라우저가 보는 사람에게 허락을 받아요)
   f.srcdoc = html;
   return f;
+}
+// 친구 감상 카드: 친구는 "잘한 점 · 궁금한 점"을 남기고, 주인과 멘토는 받은 카드를 봐요
+async function mountReactions(id, a, mentor, tok) {
+  const box = $('#waReact'); if (!box) return;
+  let r; try { r = await call('cs_reactions', { p_id: id }); } catch (e) { return; }   // 예전 서버(함수 없음)면 조용히 숨겨요
+  if (tok !== S.seq || !box.isConnected) return;
+  const full = a.mine || mentor;
+  if (full) {
+    const L = r.list || [];
+    box.innerHTML = `<div class="panel wa-react"><h3>💌 친구들의 감상 <span class="count">${L.length}</span></h3>
+      ${L.length ? `<ul class="react-list">${L.map((x) => `<li><span class="muted small"><b>${x.sid ? esc(x.sid) + ' ' : ''}${esc(x.nickname)}</b> · ${when(x.at)}</span>
+        ${x.good ? `<p><span class="rk good">잘한 점</span>${esc(x.good)}</p>` : ''}${x.ask ? `<p><span class="rk ask">궁금한 점</span>${esc(x.ask)}</p>` : ''}</li>`).join('')}</ul>`
+        : `<p class="muted small">${a.mine ? '아직 받은 감상이 없어요. 친구들이 내 웹앱을 보고 감상을 남기면 여기에 모여요.' : '아직 감상이 없어요.'}</p>`}</div>`;
+    return;
+  }
+  const m = r.mine || {};
+  box.innerHTML = `<div class="panel wa-react"><h3>💌 감상 남기기 <span class="muted small">${esc(a.nickname)}에게만 보여요${r.count ? ` · 지금까지 ${r.count}명이 남겼어요` : ''}</span></h3>
+    <label for="rcGood">잘한 점 하나</label><input id="rcGood" type="text" maxlength="200" placeholder="예) 버튼이 커서 누르기 쉬웠어요" value="${esc(m.good || '')}">
+    <label for="rcAsk">궁금한 점 하나</label><input id="rcAsk" type="text" maxlength="200" placeholder="예) 규칙의 숫자는 어떻게 정했어요?" value="${esc(m.ask || '')}">
+    <div class="wa-row"><button class="btn primary" id="rcSend">${r.mine ? '고쳐서 남기기' : '감상 남기기'}</button>${r.mine ? '<button class="btn ghost" id="rcDel">지우기</button>' : ''}</div>
+    <p class="form-err" id="rcErr" role="alert"></p></div>`;
+  const send = async (del, btn) => {
+    const g = del ? '' : $('#rcGood').value.trim(), q = del ? '' : $('#rcAsk').value.trim();
+    if (!del && !g && !q) { $('#rcErr').textContent = '잘한 점이나 궁금한 점을 하나 적어 주세요.'; return; }
+    btn.disabled = true;
+    try { await call('cs_react', { p_id: id, p_good: g, p_ask: q }); toast(del ? '감상을 지웠어요' : '감상을 남겼어요. 고마워요!', 'good'); mountReactions(id, a, mentor, tok); }
+    catch (e) { $('#rcErr').textContent = e.message || '남기지 못했어요.'; btn.disabled = false; }
+  };
+  $('#rcSend').addEventListener('click', (e) => send(false, e.currentTarget));
+  $('#rcDel') && $('#rcDel').addEventListener('click', (e) => send(true, e.currentTarget));
 }
 // 웹앱 요청 기록 (새 것부터). 기록이 2개 이상이거나 끝난 요청이 있을 때만 보여요
 function reqLogHTML(log) {
@@ -1371,7 +1434,7 @@ function reqLogHTML(log) {
 }
 // 학생이 직접 올린 GitHub Pages 주소를 웹앱 칸 안에 보여 주는 껍데기 (바깥 칸의 sandbox 가 안쪽에도 그대로 적용돼요)
 function urlWrap(url) {
-  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;background:#fff}iframe{display:block;border:0;width:100%;height:100%}</style></head><body><iframe src="${esc(url)}" title="웹앱" referrerpolicy="no-referrer"></iframe></body></html>`;
+  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;background:#fff}iframe{display:block;border:0;width:100%;height:100%}</style></head><body><iframe src="${esc(url)}" title="웹앱" allow="geolocation" referrerpolicy="no-referrer"></iframe></body></html>`;
 }
 async function viewWebapp(id) {
   const tok = S.seq, mentor = S.me.role === 'mentor';
@@ -1423,6 +1486,8 @@ async function viewWebapp(id) {
     ${a.mine || mentor ? `<details class="panel wa-tools gh-own" ${a.mine && !a.gh_url ? 'open' : ''}><summary><b>${a.html ? '내 GitHub에 올리기' : '내가 만든 웹앱 올리기'}</b> <span class="muted small">${a.mine ? (a.html ? '로그인 없이 누구에게나 보여 줄 수 있는 내 주소 만들기' : '직접 만든 웹앱을 내 GitHub에 올리고, 주소를 알려 줘요') : '학생이 자기 GitHub에 올리는 방법 (학생에게도 보여요)'}</span></summary>
       <ol class="wa-steps">
         ${a.html ? `<li><b>파일 받기</b> · 웹앱을 안전한 칸(sandbox)으로 감싼 파일이에요. 파일 이름은 <code>index.html</code> 그대로 둬요.
+          <label class="gh-title" for="ghTitle">페이지 제목 (주제명) <span class="muted small">브라우저 탭에 보이는 이름이에요. 파일 이름은 index.html 그대로예요</span></label>
+          <input id="ghTitle" type="text" maxlength="80" value="${esc(waTitle(a))}" placeholder="예) 기온별 옷차림 추천기">
           <div class="wa-row"><button class="btn" id="ghMyDl">⬇ index.html 받기</button><button class="btn" id="ghMyCopy">내용 복사</button></div>
           ${a.mine && S.me.sid && String(a.html).includes(String(S.me.sid)) ? '<p class="form-err" id="ghSidWarn">이 웹앱에는 내 학번이 적혀 있어요. GitHub에 올리면 누구나 볼 수 있으니, 올리기 전에 멘토에게 학번을 빼 달라고 해요.</p>' : ''}</li>`
         : `<li><b>웹앱 파일 준비하기</b> · 내가 만든 웹앱의 첫 화면 파일 이름을 <code>index.html</code>로 해요. CSS·JS·그림 파일이 따로 있으면 같은 폴더에 함께 둬요.
@@ -1453,6 +1518,7 @@ async function viewWebapp(id) {
         <span class="grow"></span>${canCode && a.html ? '<button class="btn tiny" id="waDl" title="저장된 웹앱을 .html 파일로 받아요">⬇ HTML</button>' : ''}<button class="btn tiny" id="waReload" ${a.html ? '' : 'hidden'}>처음부터</button><button class="btn tiny" id="waFull" ${a.html ? '' : 'hidden'}>크게 보기</button></div>
       <div class="wa-body" id="waBody">${a.html || own ? '' : `<div class="wa-empty"><b>${a.mine && !a.req_at ? '아직 웹앱이 없어요' : '웹앱을 만드는 중이에요'}</b><p class="muted">${mentor ? '위의 [웹앱 만들기·바꾸기]에서 올려 주세요. 학생이 직접 만든 웹앱 주소를 올릴 수도 있어요.' : a.mine ? (a.req_at ? '멘토가 이 코드를 웹앱으로 바꿔서 올려 줄 거예요. 직접 만든 웹앱이 있으면 위의 [내가 만든 웹앱 올리기]에서 주소를 알려 줘요.' : '코드 화면에서 [웹앱 요청]을 누르거나, 직접 만든 웹앱이 있으면 위의 [내가 만든 웹앱 올리기]에서 주소를 알려 줘요.') : '멘토가 이 코드를 웹앱으로 바꿔서 올려 줄 거예요. 조금만 기다려 주세요.'}</p></div>`}</div>
     </div>
+    ${a.html || own ? '<div id="waReact"></div>' : ''}
     ${a.mine && a.html ? `<div class="panel wa-fix" id="waFix">
       <h3>${waiting ? '멘토에게 보낸 수정 요청' : '웹앱을 써 보고, 바꾸고 싶은 점을 적어요'}</h3>
       <p class="muted small">${waiting ? `${when(a.req_at)}에 보냈어요. 멘토가 웹앱을 다시 올리면 "완료"로 바뀌어요. 내용을 고쳐서 다시 보낼 수 있어요.` : '보내면 멘토 화면의 "웹앱 요청"에 떠요. 화면 모양, 글자, 색, 버튼 위치처럼 보이는 것을 적어요.'}</p>
@@ -1480,6 +1546,7 @@ async function viewWebapp(id) {
     $('#fxSend').addEventListener('click', (e) => send(false, e.currentTarget));
     $('#fxCancel') && $('#fxCancel').addEventListener('click', (e) => send(true, e.currentTarget));
   }
+  if ($('#waReact')) mountReactions(id, a, mentor, tok);
   let shown = a.html || (own ? urlWrap(a.gh_url) : '');
   const show = (html, label) => {
     shown = html; $('#waBody').innerHTML = ''; $('#waBody').appendChild(waFrame(html));
@@ -1499,8 +1566,8 @@ async function viewWebapp(id) {
   if (ghOk) { $('#ghOpen').href = a.gh_url; $('#ghLine').hidden = false; }
   else ghExists(a.id).then((ok) => { if (ok && $('#ghLine') && tok === S.seq) { $('#ghOpen').href = ghUrl(a.id); $('#ghLine').hidden = false; } });
   if ($('#ghMyDl')) {
-    $('#ghMyDl').addEventListener('click', () => saveBlob(new Blob([ghWrap(a)], { type: 'text/html;charset=utf-8' }), 'index.html'));
-    $('#ghMyCopy').addEventListener('click', (e) => copyText(ghWrap(a), e.currentTarget));
+    $('#ghMyDl').addEventListener('click', () => saveBlob(new Blob([ghWrap(a, $('#ghTitle').value)], { type: 'text/html;charset=utf-8' }), 'index.html'));
+    $('#ghMyCopy').addEventListener('click', (e) => copyText(ghWrap(a, $('#ghTitle').value), e.currentTarget));
   }
   if ($('#ghUrlSave')) {
     const uErr = $('#ghUrlErr');
@@ -1705,8 +1772,9 @@ async function projectFiles(force) {
 async function runFiles() {
   const out = {};
   await Promise.all(CSVS.map(async (c) => { try { out[c.name] = await sampleText(c.name); } catch (e) {} }));
-  (await projectFiles()).forEach((f) => { out[f.name] = f.content; });
-  return Object.entries(out).map(([name, text]) => ({ name, text }));
+  const bin = {};
+  (await projectFiles()).forEach((f) => { out[f.name] = f.content; bin[f.name] = !!f.b64; });
+  return Object.entries(out).map(([name, text]) => ({ name, text, b64: !!bin[name] }));   // b64: 그림 파일 (base64 글자)
 }
 // 올린 파일 글자 읽기: UTF-8 이 아니면 엑셀 한글(CP949)로 읽어서 UTF-8 로 바꿔요
 function decodeCsv(buf) {
@@ -1734,12 +1802,17 @@ function parseCsv(text, maxRows = 6) {
 const csvRows = (t) => Math.max(0, String(t).split(/\r\n|\n|\r/).filter((l) => l.trim()).length - 1);
 // 올릴 수 있는 종류: 글자로 된 파일만 (서버에 글자로 저장해요). 엑셀·그림 같은 파일은 안 돼요.
 const DATA_EXTS = ['csv', 'tsv', 'txt', 'json', 'jsonl', 'md', 'xml', 'yaml', 'yml'];
+const IMG_EXTS = ['png', 'jpg', 'jpeg', 'gif', 'bmp'];      // 그림: base64 글자로 바꿔서 저장해요 (pygame.image.load 로 읽어요)
+const IMG_MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', bmp: 'image/bmp' };
+const isImage = (n) => IMG_EXTS.includes(dataExt(n));
+function bufToB64(buf) { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
+function b64ToBytes(b64) { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
 const dataExt = (n) => { const m = String(n || '').toLowerCase().match(/\.([a-z0-9]+)$/); return m ? m[1] : ''; };
 const isTable = (n) => ['csv', 'tsv'].includes(dataExt(n));
 // 파일 이름 다듬기. 올릴 수 없는 종류면 null
 const safeDataName = (n) => {
   const ext = dataExt(n);
-  if (!DATA_EXTS.includes(ext)) return null;
+  if (!DATA_EXTS.includes(ext) && !IMG_EXTS.includes(ext)) return null;
   const b = String(n).replace(/\.[^.]*$/, '').replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, '_').replace(/^\.+/, '').slice(0, 54) || 'data';
   return b + '.' + ext;
 };
@@ -1753,6 +1826,9 @@ function csvTable(text) {
 }
 const readSnippet = (name, code) => {
   const ext = dataExt(name);
+  if (isImage(name)) return `img = pygame.image.load("${name}")   # 그림 불러오기 (pygame.init() 다음에 써요)
+# 화면에 그리기: screen.blit(img, (100, 100))
+`;
   if (ext === 'json') return `${/^\s*import json\b/m.test(code) ? '' : 'import json\n\n'}with open("${name}", encoding="utf-8") as f:
     data = json.load(f)
 print(type(data).__name__, len(data))   # 자료 모양과 개수 보기
@@ -1782,10 +1858,10 @@ async function openData() {
   ]);
   if (S.P !== P || $('#drawer').hidden) return;
   const canEdit = P.cm && !P.viewing;
-  const fileBox = (name, text, about, removable) => `<div class="dfile">
-      <div class="df-top"><code class="df-name">${esc(name)}</code><span class="muted small">${text == null ? '불러오지 못함' : isTable(name) ? `${csvRows(text)}줄 · ${(parseCsv(text, 1)[0] || []).length}칸` : `${dataExt(name).toUpperCase()} · ${String(text).split(/\r\n|\n|\r/).length}줄`}</span></div>
+  const fileBox = (name, text, about, removable, b64) => `<div class="dfile">
+      <div class="df-top"><code class="df-name">${esc(name)}</code><span class="muted small">${text == null ? '불러오지 못함' : b64 ? `${dataExt(name).toUpperCase()} 그림` : isTable(name) ? `${csvRows(text)}줄 · ${(parseCsv(text, 1)[0] || []).length}칸` : `${dataExt(name).toUpperCase()} · ${String(text).split(/\r\n|\n|\r/).length}줄`}</span></div>
       ${about ? `<p class="small df-about">${about}</p>` : ''}
-      ${text != null ? `<details><summary>미리 보기</summary>${isTable(name) ? csvTable(text) : textPreview(text)}</details>` : ''}
+      ${text != null ? `<details><summary>미리 보기</summary>${b64 ? `<img class="df-img" alt="${esc(name)} 미리 보기" src="data:${IMG_MIME[dataExt(name)] || 'image/png'};base64,${text}">` : isTable(name) ? csvTable(text) : textPreview(text)}</details>` : ''}
       <div class="df-acts">${canEdit && text != null ? `<button class="btn tiny" data-ins="${esc(name)}">읽는 코드 넣기</button>` : ''}
         <button class="btn tiny" data-cp="${esc(name)}">이름 복사</button>
         ${text != null ? `<button class="btn tiny ghost" data-dl="${esc(name)}">내려받기</button>` : ''}
@@ -1799,14 +1875,15 @@ async function openData() {
     $('#drawerBody').innerHTML = `
       <p class="small">코드에서 파일 이름으로 읽어요. <code>pd.read_csv("study_survey.csv")</code> · <code>open("내파일.json")</code></p>
       ${mine || mentor ? `<h3 class="df-h">${head}</h3>
-        ${up.length ? up.map((f) => fileBox(f.name, f.content, `올린 날 ${when(f.updated_at)} · ${kb(f.size || 0)}`, mine)).join('')
+        ${up.length ? up.map((f) => fileBox(f.name, f.content, `올린 날 ${when(f.updated_at)} · ${kb(f.size || 0)}`, mine, !!f.b64)).join('')
           : `<p class="muted small">${mine ? '아직 없어요. 내 설문 응답 CSV나 JSON 같은 데이터 파일을 올려 보세요.' : '아직 올린 파일이 없어요.'}</p>`}
         ${mine ? `<label class="btn primary df-up" for="csvUp">${icon('plus')} 파일 올리기</label>
-          <input type="file" id="csvUp" class="sr" accept="${DATA_EXTS.map((x) => '.' + x).join(',')},text/csv,application/json,text/plain">
+          <input type="file" id="csvUp" class="sr" accept="${[...DATA_EXTS, ...IMG_EXTS].map((x) => '.' + x).join(',')},text/csv,application/json,text/plain,image/png,image/jpeg,image/gif">
           <p class="form-err" id="csvErr" role="alert"></p>
           <ul class="df-tips small muted">
             <li>올릴 수 있는 종류: <b>CSV, TSV, TXT, JSON, JSONL, MD, XML, YAML</b> (글자로 된 파일, 300KB까지)</li>
-            <li>엑셀(.xlsx)은 "다른 이름으로 저장 → CSV UTF-8"로 바꿔서 올려요. 그림·소리 파일은 올릴 수 없어요.</li>
+            <li>그림도 올릴 수 있어요: <b>PNG, JPG, GIF, BMP</b> (300KB까지). pygame 게임에서 <code>pygame.image.load("이름.png")</code>로 써요.</li>
+            <li>엑셀(.xlsx)은 "다른 이름으로 저장 → CSV UTF-8"로 바꿔서 올려요. 소리 파일은 올릴 수 없어요.</li>
             <li>구글폼: 응답 탭 → Sheets에 연결 → 파일 → 다운로드 → CSV</li>
             <li>이름·학번·이메일 같은 개인정보 칸은 지우고 올려요.</li>
             <li>엑셀에서 저장한 CSV도 한글이 깨지지 않게 바꿔서 올려요.</li>
@@ -1828,6 +1905,8 @@ async function openData() {
     $$('[data-cp]', body).forEach((b) => b.addEventListener('click', () => copyText(b.dataset.cp, b)));
     $$('[data-dl]', body).forEach((b) => b.addEventListener('click', () => {
       const t = all()[b.dataset.dl]; if (t == null) return;
+      const bf = (P.files || []).find((x) => x.name === b.dataset.dl && x.b64);
+      if (bf) { saveBlob(new Blob([b64ToBytes(bf.content)], { type: IMG_MIME[dataExt(bf.name)] || 'application/octet-stream' }), bf.name); return; }
       saveBlob(new Blob([(isTable(b.dataset.dl) ? '\uFEFF' : '') + t], { type: (isTable(b.dataset.dl) ? 'text/csv' : 'text/plain') + ';charset=utf-8' }), b.dataset.dl);   // 엑셀용 BOM은 표 파일에만
     }));
     // 지우기는 두 번 눌러야 해요 (한 번 누르면 "정말 지우기"로 바뀌어요)
@@ -1843,15 +1922,16 @@ async function openData() {
       const err = (m) => { $('#csvErr').textContent = m; };
       if (f.size > CSV_MAX) { err(`파일이 너무 커요 (${Math.round(f.size / 1024)}KB). 300KB까지 올릴 수 있어요.`); return; }
       const name = safeDataName(f.name);
-      if (!name) { err(`이 종류(.${dataExt(f.name) || '?'})는 올릴 수 없어요. ${DATA_EXTS.map((x) => x.toUpperCase()).join(', ')} 파일만 돼요. 엑셀은 CSV로 저장해서 올려요.`); return; }
-      let text = decodeCsv(await f.arrayBuffer());
+      if (!name) { err(`이 종류(.${dataExt(f.name) || '?'})는 올릴 수 없어요. ${DATA_EXTS.map((x) => x.toUpperCase()).join(', ')} 파일과 그림(PNG, JPG, GIF, BMP)만 돼요. 엑셀은 CSV로 저장해서 올려요.`); return; }
+      const img = isImage(name);
+      let text = img ? bufToB64(await f.arrayBuffer()) : decodeCsv(await f.arrayBuffer());
       if (text == null || !text.trim()) { err('파일의 글자를 읽지 못했어요. 글자로 된 파일인지 확인해 주세요.'); return; }
-      if (!isTable(name)) text = text.replace(/^\uFEFF/, '');
+      if (!img && !isTable(name)) text = text.replace(/^\uFEFF/, '');
       if (dataExt(name) === 'json') { try { JSON.parse(text); } catch (ex) { err('JSON 문법이 맞지 않아요. 괄호·쉼표·큰따옴표를 확인해 주세요. (' + String(ex.message).slice(0, 80) + ')'); return; } }
       const again = (P.files || []).some((x) => x.name === name);
       const lab = $('.df-up', body); lab.classList.add('busy'); lab.textContent = '올리는 중…';
       try {
-        await call('cs_file_save', { p_name: name, p_content: text });
+        await call('cs_file_save', img ? { p_name: name, p_content: text, p_b64: true } : { p_name: name, p_content: text });
         await projectFiles(true);
         toast(again ? `같은 이름 파일을 새 내용으로 바꿨어요: ${name}` : `올렸어요: ${name}`, 'good'); render();
       } catch (ex) { render(); $('#csvErr') && ($('#csvErr').textContent = ex.message || '올리지 못했어요.'); }
@@ -2081,6 +2161,17 @@ function restoreModal(v) {
 }
 
 /* ---------- 피드백 ---------- */
+// 피드백 아래: 학생이 단 답(있으면) + 학생 본인에게는 답하는 칸
+function fbReplyHTML(f, mentor, mine) {
+  const has = !!f.reply_at;
+  const chip = has ? `<div class="fb-reply ${f.reply_kind === 'ask' ? 'ask' : 'done'}"><b>${f.reply_kind === 'ask' ? '❓ 질문 있어요' : '✓ 반영했어요'}</b>${f.reply ? `<span class="fb-rtext">${esc(f.reply)}</span>` : ''}
+      <span class="muted small">${mentor ? '학생 답 · ' : ''}${when(f.reply_at)}</span>${mentor && !f.reply_seen ? '<span class="badge new">새 답</span>' : ''}${mine ? `<button type="button" class="btn ghost tiny" data-rp-edit="${f.id}">고치기</button>` : ''}</div>` : '';
+  if (!mine) return chip;
+  return chip + `<div class="fb-rp" data-rp="${f.id}" ${has ? 'hidden' : ''}>
+      <input type="text" maxlength="300" aria-label="이 피드백에 한 줄로 답하기" placeholder="한 줄 답 (무엇을 고쳤는지, 무엇이 궁금한지)" value="${esc(f.reply || '')}">
+      <div class="fb-rp-btns"><button type="button" class="btn small" data-rp-kind="done">✓ 반영했어요</button><button type="button" class="btn small" data-rp-kind="ask">❓ 질문 있어요</button>${has ? '<button type="button" class="btn ghost small" data-rp-kind="">답 지우기</button>' : ''}</div>
+      <p class="form-err" role="alert"></p></div>`;
+}
 function openFeedback() {
   const P = S.P, d = P.data, mentor = S.me.role === 'mentor';
   const list = d.feedback || [];
@@ -2098,6 +2189,7 @@ function openFeedback() {
           ${P.unseenAtOpen.includes(f.id) && !mentor ? '<span class="badge new">새 글</span>' : ''}
           ${mentor ? (f.seen ? '<span class="muted small">학생이 읽음</span>' : '<span class="muted small">아직 안 읽음</span>') : ''}</div>
         <p class="fb-body">${esc(f.body)}</p>
+        ${fbReplyHTML(f, mentor, !!d.mine)}
         ${mentor ? `<button class="btn ghost small del" data-fid="${f.id}">지우기</button>` : ''}
       </li>`).join('')}</ul>` : `<div class="empty small">아직 피드백이 없어요.</div>`}`, (b) => {
     $$('[data-no]', b).forEach((x) => x.addEventListener('click', () => { closeDrawer(); openVersion(Number(x.dataset.no)); }));
@@ -2105,6 +2197,22 @@ function openFeedback() {
       if (x.dataset.sure !== '1') { x.dataset.sure = '1'; x.textContent = '정말 지울까요?'; x.classList.add('danger'); return; }
       try { await call('cs_m_feedback_delete', { p_fid: Number(x.dataset.fid) }); await reloadProject(); openFeedback(); } catch (e) { showErr(e); }
     }));
+    // 학생: 피드백에 답하기 (✓ 반영했어요 / ❓ 질문 있어요 + 한 줄)
+    $$('[data-rp-edit]', b).forEach((x) => x.addEventListener('click', () => { const box = $(`[data-rp="${x.dataset.rpEdit}"]`, b); box.hidden = false; $('input', box).focus(); }));
+    $$('[data-rp]', b).forEach((box) => {
+      const inp = $('input', box), eb = $('.form-err', box);
+      $$('[data-rp-kind]', box).forEach((btn) => btn.addEventListener('click', async () => {
+        const kind = btn.dataset.rpKind || null, body = inp.value.trim();
+        if (kind === 'ask' && !body) { eb.textContent = '무엇이 궁금한지 한 줄로 적어 주세요.'; inp.focus(); return; }
+        $$('button', box).forEach((q) => { q.disabled = true; });
+        try {
+          await call('cs_feedback_reply', { p_fid: Number(box.dataset.rp), p_kind: kind, p_body: kind ? body : null });
+          toast(kind === 'ask' ? '질문을 보냈어요. 멘토가 확인할 거예요' : kind ? '멘토에게 알렸어요' : '답을 지웠어요', 'good');
+          const wasViewing = P.viewing; await reloadProject(); if (wasViewing) openVersion(wasViewing.no); openFeedback();
+        } catch (err) { eb.textContent = err.message || '보내지 못했어요.'; $$('button', box).forEach((q) => { q.disabled = false; }); }
+      }));
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('[data-rp-kind="done"]', box).click(); } });
+    });
     const form = $('#fbForm', b);
     form && form.addEventListener('submit', async (e) => {
       e.preventDefault();

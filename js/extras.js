@@ -368,7 +368,7 @@ async function viewFbQueue() {
   if (tok !== S.seq) return;
   S.list = L; renderSide();
   S.back = { href: '#fbq', label: '피드백 쓰기' };
-  const Q = { list: fbNeed(L), cur: null, done: 0, skipped: L.filter(fbSkipped) };
+  const Q = { list: fbNeed(L), cur: null, done: 0, skipped: L.filter(fbSkipped), later: new Set() };   // later: 이번에 [건너뛰기]로 뒤로 미룬 코드
   $('#app').innerHTML = `<section class="fbq">
     <div class="week-nav"><a class="back" href="#home">← 대시보드</a></div>
     <div class="sec-head first"><h1>피드백 빠르게 쓰기 <span class="count" id="fqCount">${Q.list.length}</span></h1>
@@ -377,8 +377,9 @@ async function viewFbQueue() {
   </section>`;
   const list = () => {
     $('#fqCount').textContent = Q.list.length;
-    $('#fqList').innerHTML = Q.list.length ? Q.list.map((p) => `<button class="fq-row ${Q.cur === p.id ? 'on' : ''}" data-id="${p.id}" ${Q.cur === p.id ? 'aria-current="true"' : ''}>
-        <b>${esc(p.title)}</b><span class="muted small">${p.sid ? esc(p.sid) + ' ' : ''}${esc(p.nickname)}${p.week ? ` · ${p.week}주차` : ''}</span>
+    Q.list.sort((a, b) => (Q.later.has(a.id) ? 1 : 0) - (Q.later.has(b.id) ? 1 : 0));      // 건너뛴 코드는 목록 아래로
+    $('#fqList').innerHTML = Q.list.length ? Q.list.map((p) => `<button class="fq-row ${Q.cur === p.id ? 'on' : ''} ${Q.later.has(p.id) ? 'later' : ''}" data-id="${p.id}" ${Q.cur === p.id ? 'aria-current="true"' : ''}>
+        <b>${esc(p.title)}${Q.later.has(p.id) ? ' <span class="fq-later">건너뜀</span>' : ''}</b><span class="muted small">${p.sid ? esc(p.sid) + ' ' : ''}${esc(p.nickname)}${p.week ? ` · ${p.week}주차` : ''}</span>
         <span class="fq-why">${p.fb_last_no ? `v${p.fb_last_no} 피드백 뒤 <b>v${p.versions}</b>까지 저장` : `피드백 없음 · <b>v${p.versions}</b>`} · ${ago(p.updated_at)}</span></button>`).join('')
       : '<div class="empty small">기다리는 코드가 없어요 🎉</div>';
     $$('.fq-row').forEach((b) => b.addEventListener('click', () => pick(Number(b.dataset.id))));
@@ -446,7 +447,15 @@ async function viewFbQueue() {
       const xs = myPhrases(); if (!xs.includes(t)) xs.push(t); setMyPhrases(xs); toast('내 문구에 넣었어요', 'good');
       const keep = t; pick(id).then(() => { $('#fqText') && ($('#fqText').value = keep); });
     });
-    const next = () => { const i = Q.list.findIndex((x) => x.id === id); const n = Q.list[i + 1] || Q.list[0]; if (n && n.id !== id) pick(n.id); else { Q.cur = null; list(); $('#fqMain').innerHTML = '<div class="empty">다 썼어요! 오늘 남긴 피드백 ' + Q.done + '개 🎉</div>'; } };
+    // 건너뛰기: 이 코드를 목록 아래로 미루고, 아직 건너뛰지 않은 다음 코드를 열어요
+    const next = () => {
+      Q.later.add(id);
+      const i = Q.list.findIndex((x) => x.id === id);
+      const rest = [...Q.list.slice(i + 1), ...Q.list.slice(0, i)].filter((x) => !Q.later.has(x.id));
+      if (rest.length) { pick(rest[0].id); return; }
+      Q.cur = null; list();
+      $('#fqMain').innerHTML = `<div class="empty"><b>남은 코드 ${Q.list.length}개는 모두 건너뛰었어요.</b><br>${Q.done ? `오늘 남긴 피드백 ${Q.done}개 · ` : ''}왼쪽 목록에서 누르면 다시 열 수 있어요.<br><span class="muted small">피드백을 쓰지 않을 코드라면 열어서 [목록에서 빼기]를 눌러요.</span></div>`;
+    };
     $('#fqSkip').addEventListener('click', next);
     // 목록에서 빼기: 피드백을 쓰지 않을 코드 (기록은 서버에 남아서 다른 컴퓨터에서도 같아요)
     $$('[data-drop]', main).forEach((b) => b.addEventListener('click', async () => {
