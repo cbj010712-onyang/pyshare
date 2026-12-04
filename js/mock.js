@@ -286,8 +286,17 @@ for i in range(1, 10):
       }
       return { id: p.id, title: p.title, description: p.description, week: p.week ?? null, nickname: m.nickname, mine, mentor: w.mentor,
         final_no: p.final_no ?? null, final_at: p.final_at ?? null, html: p.webapp ?? null, webapp_no: p.webapp_no ?? null, webapp_at: p.webapp_at ?? null,
-        req_at: mine || w.mentor ? p.webapp_req_at ?? null : null, req_note: mine || w.mentor ? p.webapp_req_note ?? null : null, gh_url: p.webapp_url ?? null,
+        req_at: mine || w.mentor ? p.webapp_req_at ?? null : null, req_note: mine || w.mentor ? p.webapp_req_note ?? null : null, gh_url: p.webapp_url ?? null, own_html: p.webapp_own ?? null, own_at: p.webapp_own_at ?? null,
         req_log: mine || w.mentor ? (p.req_log || []).slice().reverse().slice(0, 30) : null };
+    },
+    cs_webapp_upload({ p_code, p_id, p_html }) {
+      const w = who(p_code); let p;
+      if (w.mentor) { p = proj(p_id); if (!p) err('프로젝트를 찾을 수 없어요.'); } else { openOnly(p_code); p = owner(p_code, p_id); }
+      const h = String(p_html || '');
+      if (!h.trim()) { p.webapp_own = null; p.webapp_own_at = null; save(); return { ok: true, deleted: true }; }
+      if (h.length > 600000) err('웹앱 HTML이 너무 커요 (60만 글자까지).');
+      if (!/<(html|body|script|div|canvas|!doctype)/i.test(h)) err('HTML 파일이 아닌 것 같아요. .html 파일을 올려 주세요.');
+      p.webapp_own = h; p.webapp_own_at = now(); save(); return { ok: true, own_at: p.webapp_own_at };
     },
     cs_webapp_link({ p_code, p_id, p_url }) {
       const w = who(p_code); let p;
@@ -371,7 +380,7 @@ for i in range(1, 10):
           return {
             id: p.id, title: p.title, description: p.description, shared: p.shared, week: p.week ?? null, nickname: member(p.member_id).nickname,
             sid: w.mentor ? member(p.member_id).sid : null, mine, updated_at: t(p), final_no: p.final_no ?? null, final_at: p.final_at ?? null,
-            has_webapp: !!p.webapp, webapp_no: p.webapp_no ?? null, webapp_at: p.webapp_at ?? null, gh_url: p.webapp_url ?? null,
+            has_webapp: !!p.webapp, webapp_no: p.webapp_no ?? null, webapp_at: p.webapp_at ?? null, gh_url: p.webapp_url ?? null, has_own: !!p.webapp_own,
             webapp_req_at: w.mentor || mine ? p.webapp_req_at ?? null : null, webapp_req_note: w.mentor || mine ? p.webapp_req_note ?? null : null,
             versions: hide ? null : v.no, preview: hide ? '' : v.code.slice(0, 400), lines: hide ? null : lines(v.code),
             unseen: mine ? db.feedback.filter((f) => f.project_id === p.id && !f.seen).length : 0,
@@ -396,7 +405,7 @@ for i in range(1, 10):
         id: p.id, title: p.title, description: p.description, shared: p.shared, week: p.week ?? null, nickname: member(p.member_id).nickname,
         sid: c.mentor ? member(p.member_id).sid : null, mine: c.mine, mentor: c.mentor,
         updated_at: p.updated_at, final_no: p.final_no ?? null, final_at: p.final_at ?? null,
-        has_webapp: !!p.webapp, webapp_no: p.webapp_no ?? null, webapp_at: p.webapp_at ?? null, gh_url: p.webapp_url ?? null,
+        has_webapp: !!p.webapp, webapp_no: p.webapp_no ?? null, webapp_at: p.webapp_at ?? null, gh_url: p.webapp_url ?? null, has_own: !!p.webapp_own,
         webapp_req_at: c.mine || c.mentor ? p.webapp_req_at ?? null : null, webapp_req_note: c.mine || c.mentor ? p.webapp_req_note ?? null : null,
         latest: { no: v.no, code: v.code, note: v.note, created_at: v.created_at },
         versions: db.versions.filter((x) => x.project_id === p.id).sort((a, b) => b.no - a.no).map((x) => ({ no: x.no, note: x.note, created_at: x.created_at, lines: lines(x.code) })),
