@@ -4,12 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>최종보고서 · 학술 포스터 · 멘토링 아카이브</title>
-<script src="config.js?v=20261204d"></script>
-<script src="js/weeks.js?v=20261204d"></script>
-<script src="js/mock.js?v=20261204d"></script>
-<script src="js/api.js?v=20261204d"></script>
-<script src="js/zip.js?v=20261204d"></script>
-<script src="js/sheet-bridge.js?v=20261204d" data-week="6"></script>
+<script src="config.js?v=20261204e"></script>
+<script src="js/weeks.js?v=20261204e"></script>
+<script src="js/mock.js?v=20261204e"></script>
+<script src="js/api.js?v=20261204e"></script>
+<script src="js/zip.js?v=20261204e"></script>
+<script src="js/sheet-bridge.js?v=20261204e" data-week="6"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <style>
@@ -206,7 +206,7 @@ h3 { font-size: 1rem; margin: 22px 0 8px; color: var(--rp); }
 }
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
-<link rel="stylesheet" href="css/sheet.css?v=20261204d">
+<link rel="stylesheet" href="css/sheet.css?v=20261204e">
 <style id="pgSize"></style>
 </head>
 <body>
@@ -360,12 +360,12 @@ function jsCore(html, py) {
   let L = src.replace(/\t/g, '  ').split('\n');
   const ind = Math.min(...L.filter((l) => l.trim()).map((l) => l.match(/^ */)[0].length));
   L = L.map((l) => l.slice(ind));
-  const start = /^(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)|^(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=/;
+  const start = /^\s*(?:export\s+)?(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)|^\s*(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=/;   // 안쪽에 들여 쓴 함수도 찾아요
   const chunks = [];
   for (let i = 0; i < L.length;) {
     const m = L[i].match(start);
     if (!m) { i++; continue; }
-    let s = i; while (s > 0 && /^(\/\/|\/\*|\*)/.test(L[s - 1])) s--;
+    let s = i; while (s > 0 && /^\s*(\/\/|\/\*|\*)/.test(L[s - 1])) s--;
     let depth = 0, e = i;
     for (; e < L.length; e++) {
       const line = L[e].replace(/(['"`])(?:\\.|(?!\1).)*\1/g, '""').replace(/\/\/.*$/, '');
@@ -383,10 +383,14 @@ function jsCore(html, py) {
   if (!pick.length) cap = 40;
   if (!pick.length) pick = chunks.filter((c) => c.fn && !dom.test(c.text));
   if (!pick.length) pick = chunks.filter((c) => c.fn);
+  // 함수를 하나도 못 찾으면 스크립트 앞부분을 그대로
+  if (!pick.length) return L.filter((l) => l.trim()).slice(0, 40).join('\n');
   const out = []; let lines = 0, size = 0;
   for (const c of pick) {
     const n = c.text.split('\n').length;
     if (out.length && (lines + n > cap || size + c.text.length > 6000)) continue;
+    const dent = Math.min(...c.text.split('\n').filter((l) => l.trim()).map((l) => l.match(/^ */)[0].length));
+    c.text = c.text.split('\n').map((l) => l.slice(dent)).join('\n');
     out.push(c.text.length > 6000 ? c.text.slice(0, 6000) + '\n// … (이어지는 부분은 웹앱 코드 파일에 있어요)' : c.text); lines += n; size += c.text.length;
   }
   return out.join('\n\n');
@@ -398,10 +402,12 @@ async function loadProject(p) {
   const call = SheetBridge.call;
   let w = null;
   try { w = await call('cs_webapp', { p_id: p.id }); } catch (e) {}
-  X.html = (w && (w.html || w.own_html)) || ''; X.ownOnly = !!(w && !w.html && w.own_html); X.ghUrl = (w && w.gh_url) || p.gh_url || '';
+  // 멘토가 만든 웹앱과 내가 올린 웹앱이 둘 다 있으면 더 나중에 올린 것을 써요
+  const useOwn = !!(w && w.own_html && (!w.html || new Date(w.own_at || 0) > new Date(w.webapp_at || 0)));
+  X.html = (w && (useOwn ? w.own_html : w.html)) || ''; X.ownWeb = useOwn; X.ghUrl = (w && w.gh_url) || p.gh_url || '';
   X.title = (w && w.title) || p.title || ''; X.desc = (w && w.description) || p.description || '';
   // 웹앱을 만든 코드 → 완성작 → 가장 새 코드 순서로 골라요
-  const no = (w && w.html && w.webapp_no) || (w && w.final_no) || p.final_no || p.versions || D.codeNo;
+  const no = (w && w.html && !useOwn && w.webapp_no) || (w && w.final_no) || p.final_no || p.versions || D.codeNo;
   X.code = '';
   if (no) { try { const v = await call('cs_version', { p_id: p.id, p_no: no }); X.code = v.code || ''; D.codeNo = v.no; } catch (e) {} }
 }
@@ -526,7 +532,7 @@ function render() {
   const noProj = mode === 'student' && X.at && !D.pid ? '<p class="warnbox">아직 저장한 코드가 없어요. <a href="./#mine">멘토링 아카이브</a>에서 코드를 저장한 뒤 [자동 칸 다시 불러오기]를 눌러요.</p>' : '';
   const codeBox = `<textarea id="f_py" class="mono" spellcheck="false" rows="12" aria-label="5-1. Python 원본 코드 (전체)" placeholder="# 프로젝트에 저장한 코드가 자동으로 들어가요. 여기에 직접 붙여 넣거나 써도 돼요">${esc(code)}</textarea>`
     + (mode === 'preview' ? '<p class="hint" style="margin:6px 0 0">멘토 미리보기예요. 학생 화면에서는 프로젝트의 파이썬 코드가 들어가요.</p>' : '');
-  const webInfo = X.html ? '<span class="chip auto">웹앱 있음</span>' : X.ghUrl ? '<span class="chip auto">내가 올린 웹앱 주소 있음</span>' : '';
+  const webInfo = X.html ? `<span class="chip auto">${X.ownWeb ? '내가 올린 웹앱에서 가져와요' : '멘토가 만든 웹앱에서 가져와요'}</span>` : X.ghUrl ? '<span class="chip auto">내가 올린 웹앱 주소 있음</span>' : '';
   $('form').innerHTML =
     sec('1', '기본 정보', `<p class="hint">학번·이름·활동기간은 자동이에요.</p>${field('title')}${pick}${noProj}`)
     + sec('2', '프로그램 소개', field('r21') + field('r22'))
@@ -536,7 +542,8 @@ function render() {
     + sec('5', '최종 결과물', `<div class="f"><div class="lab-row"><span class="lab">5-1. Python 원본 코드 (전체)</span><span class="chip auto" id="pyChipA" ${mineCode || !code ? 'hidden' : ''}>자동 · v${D.codeNo} · ${lines}줄 · 고쳐도 돼요</span><span class="chip seed" id="pyChipM" ${mineCode ? '' : 'hidden'}>직접 고친 코드</span></div>${codeBox}
         <p class="hint" style="margin:6px 0 0">${X.html ? '웹앱을 만들 때 쓴 코드가' : '완성작(없으면 가장 새 코드)이'} 자동으로 들어가요. 여기서 직접 고치거나 붙여 넣어도 돼요.
           <button type="button" class="small past-btn" id="pyReset" ${mineCode && X.code ? '' : 'hidden'}>프로젝트 코드로 되돌리기</button></p></div>
-        ${field('js')}<p class="hint" style="margin:6px 0 0">HTML·CSS 전체 코드를 붙여 넣는 것이 아니라, 원본 Python의 동작에 대응하는 JavaScript 핵심 코드만 넣어요. ${webInfo}</p>
+        ${field('js')}<p class="hint" style="margin:6px 0 0">HTML·CSS 전체 코드를 붙여 넣는 것이 아니라, 원본 Python의 동작에 대응하는 JavaScript 핵심 코드만 넣어요. ${webInfo}
+          ${mode === 'student' && X.html ? '<button type="button" class="small past-btn" id="jsReset">↻ 웹앱에서 다시 가져오기</button>' : ''}</p>
         <div class="f"><span class="lab">5-3. 최종 프로그램 실행 화면</span><p class="hint">완성된 웹앱의 실행 화면을 캡처해서 넣어요 (윈도우: <b>Win + Shift + S</b>). ①·②는 포스터에도 들어가요.</p>${shotsHTML()}</div>`)
     + sec('6', '활동 소감 및 발전 방향', field('r61') + field('r62'))
     + sec('P', '학술 포스터 (A3 한 장)', `<p class="hint">포스터는 칸 크기가 정해져 있어요. 보고서에서 가져온 글을 <b>짧게 다듬어요</b>. 길면 글자가 작아져요. 프로젝트 제목·학번·이름·실행 화면 ①②는 위에서 가져와요.</p>
@@ -559,6 +566,11 @@ function bindForm() {
     if (py.value.trim() && py.value !== X.code) D.f.py = py.value; else delete D.f.py;
     const m = pyCode() !== X.code; $('pyChipM').hidden = !m; $('pyChipA').hidden = m || !X.code; $('pyReset').hidden = !(m && X.code);
     save();
+  });
+  $('jsReset') && $('jsReset').addEventListener('click', () => {
+    const v = jsCore(X.html, pyCode());
+    if (!v) { msg('웹앱에서 JavaScript 코드를 찾지 못했어요. 웹앱 파일의 <script> 안에 있는 핵심 코드를 직접 붙여 넣어 주세요.', true); return; }
+    D.f.js = v; D.seed.js = v; save(); render(); msg('웹앱에서 JavaScript 핵심 코드를 다시 가져왔어요.');
   });
   $('pyReset') && $('pyReset').addEventListener('click', () => { delete D.f.py; seedAll(); save(); render(); });
   document.querySelectorAll('[data-past]').forEach((b) => b.addEventListener('click', () => togglePast(b)));
@@ -768,7 +780,7 @@ function loadScript(src) {
   });
 }
 async function loadH2C() {
-  for (const src of ['js/html2canvas.min.js?v=20261204d', 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js']) {
+  for (const src of ['js/html2canvas.min.js?v=20261204e', 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js']) {
     if (window.html2canvas) break;
     try { await loadScript(src); } catch (e) {}
   }

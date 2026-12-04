@@ -165,6 +165,7 @@ function recentHTML(L, sheets, members) {
   L.forEach((p) => {
     if (p.fb_replies > 0) items.push({ t: p.fb_reply_at, hot: p.fb_asks > 0, href: `#p${p.id}`, icon: p.fb_asks > 0 ? '❓' : '💬', text: `<b>${who(p)}</b> · ${esc(p.title)}`, tail: p.fb_asks > 0 ? '피드백에 질문을 남겼어요' : '피드백을 반영했다고 답했어요' });
     if (reqState(p) === 'wait' && fresh(p.webapp_req_at)) items.push({ t: p.webapp_req_at, href: `#a${p.id}`, icon: '🖥', text: `<b>${who(p)}</b> · ${esc(p.title)}`, tail: p.has_webapp ? '웹앱 수정을 요청했어요' : '웹앱을 요청했어요' });
+    if (p.has_own && fresh(p.own_at)) items.push({ t: p.own_at, href: `#a${p.id}`, icon: '🌐', text: `<b>${who(p)}</b> · ${esc(p.title)}`, tail: '직접 만든 웹앱을 올렸어요' });
     if (fresh(p.updated_at) && (p.versions || 0) > 0) items.push({ t: p.updated_at, href: `#p${p.id}`, icon: '✏️', text: `<b>${who(p)}</b> · ${esc(p.title)}`, tail: (p.versions || 0) > 1 ? `v${p.versions}까지 저장했어요` : '새 코드를 만들었어요' });
   });
   (sheets || []).forEach((x) => {
@@ -497,6 +498,7 @@ async function viewHome(tab = 'home') {
     const today = L.filter((p) => Date.now() - new Date(p.updated_at) < 86400000).length;
     const finals = L.filter((p) => p.final_no), noFb = L.filter((p) => !p.feedback).length;
     const reqs = L.filter((p) => reqState(p) === 'wait').sort((a, b) => new Date(a.webapp_req_at) - new Date(b.webapp_req_at));
+    const owns = L.filter((p) => p.has_own || p.gh_url).sort((a, b) => new Date(b.own_at || 0) - new Date(a.own_at || 0));   // 학생이 직접 올린 웹앱
     const stat = (label, big, sub, href) => `<${href ? `a href="${href}"` : 'div'} class="stat"><span class="st-l">${label}</span><b class="st-n">${big}</b><span class="st-s">${sub}</span></${href ? 'a' : 'div'}>`;
     html = `<section class="home dash">
       <div class="greet"><p class="eyebrow">${esc(todayText())}</p><h1>멘토 대시보드</h1>
@@ -516,6 +518,11 @@ async function viewHome(tab = 'home') {
             <span class="muted small">${p.sid ? esc(p.sid) + ' ' : ''}${esc(p.nickname)} · ${when(p.webapp_req_at)}${p.final_no ? ` · ★ 완성작 v${p.final_no}` : ' · 완성작 아님'}${p.has_webapp ? ' · 웹앱 수정 요청' : ''}</span>
             ${p.webapp_req_note ? `<span class="req-note">${esc(p.webapp_req_note)}</span>` : ''}</div>
           <a class="btn primary small" href="#a${p.id}">🖥 웹앱 만들기</a></div>`).join('')}</div></div>` : ''}
+      ${owns.length ? `<div class="panel req-panel" id="owns"><h2>🌐 학생이 직접 올린 웹앱 <span class="count">${owns.length}</span></h2>
+        <p class="muted small">학생이 HTML 파일이나 GitHub 주소로 직접 올린 웹앱이에요. [웹앱 보기]에서 실행해 보고, 문제가 있으면 그 화면에서 지울 수 있어요.</p>
+        <div class="req-rows">${owns.map((p) => `<div class="req-row"><div class="rq-main"><b>${esc(p.title)}</b>
+            <span class="muted small">${p.sid ? esc(p.sid) + ' ' : ''}${esc(p.nickname)} · ${p.has_own ? `HTML 파일${p.own_at ? ' · ' + when(p.own_at) : ''}` : 'GitHub 주소'}${p.final_no ? ` · ★ 완성작 v${p.final_no}` : ' · 완성작 아님'}${p.has_webapp ? ' · 멘토 웹앱도 있음' : ''}</span></div>
+          <a class="btn primary small" href="#a${p.id}">🌐 웹앱 보기</a></div>`).join('')}</div></div>` : ''}
       <div class="tools-row">
         <a class="tool" href="#progress">${icon('grid')}<span><b>진행 현황표</b><small>학생 × 주차 한눈에 · 참여 확인서</small></span></a>
         <a class="tool" href="#fbq">${icon('pen')}<span><b>피드백 빠르게 쓰기</b><small>기다리는 코드 ${fbNeed(L).length}개를 하나씩</small></span></a>
@@ -1205,7 +1212,7 @@ function renderProject() {
         : `<span class="note">${mentor ? '멘토 보기 · 고쳐서 실행해 볼 수 있지만 저장되지 않아요' : '친구 코드 · 고쳐서 실행해 볼 수 있지만 저장되지 않아요'}</span>
            <button class="btn small" id="resetBtn" hidden>원래대로</button>`}
       <span class="grow"></span>
-      ${mentor ? `<a class="btn" href="#a${d.id}">${d.has_webapp ? '🖥 웹앱' : '🖥 웹앱 만들기'}${reqState(d) === 'wait' ? ' <span class="num">요청</span>' : ''}</a>`
+      ${mentor ? `<a class="btn" href="#a${d.id}">${d.has_webapp ? '🖥 웹앱' : d.has_own || d.gh_url ? '🌐 학생이 올린 웹앱' : '🖥 웹앱 만들기'}${reqState(d) === 'wait' ? ' <span class="num">요청</span>' : ''}</a>`
         : d.has_webapp && reqState(d) !== 'wait' ? `<a class="btn" href="#a${d.id}">🖥 웹앱 보기</a>`
         : d.mine ? `<button class="btn" id="reqBtnP">${reqState(d) === 'wait' ? '🖥 웹앱 요청함' : '🖥 웹앱 요청'}</button><a class="btn" href="#a${d.id}" title="내가 직접 만든 웹앱을 GitHub에 올리고 주소를 알려 줘요">${d.gh_url ? '🌐 내 웹앱' : '🌐 내 웹앱 올리기'}</a>`
         : d.gh_url ? `<a class="btn" href="#a${d.id}">🖥 웹앱 보기</a>` : ''}
@@ -1478,7 +1485,7 @@ async function viewWebapp(id) {
       <span class="muted small">${when(a.req_at)}에 ${a.mine ? (a.html && waiting ? '보냈어요. 멘토가 고치고 있어요.' : '요청했어요. 멘토가 만들고 있어요.') : '요청했어요.'}</span>
       ${a.req_note ? `<p class="req-note">${esc(a.req_note)}</p>` : '<p class="muted small">따로 적은 메모는 없어요.</p>'}${mentor && a.req_note ? '<p class="muted small">이 메모는 변환 프롬프트에 함께 들어가요.</p>' : ''}${mentor ? reqLogHTML(a.req_log) : ''}</div>` : mentor ? reqLogHTML(a.req_log) : ''}
     <p class="gh-line" id="ghLine" hidden><a class="btn small" id="ghOpen" target="_blank" rel="noopener">GitHub 페이지로 열기 ↗</a><span class="muted small">${own ? '아래 화면에서 잘 안 되면(저장 기능 등) 이 버튼으로 새 탭에서 열어요' : '로그인 없이 누구나 열 수 있는 주소예요'}</span></p>
-    ${mentor ? `<details class="panel wa-tools" ${a.html ? '' : 'open'}><summary><b>웹앱 만들기·바꾸기</b> <span class="muted small">멘토만 보여요</span></summary>
+    ${mentor ? `<details class="panel wa-tools" ${a.html || own ? '' : 'open'}><summary><b>웹앱 만들기·바꾸기</b> <span class="muted small">멘토만 보여요</span></summary>
       ${stale ? `<p class="warnline">이 웹앱은 v${a.webapp_no} 코드로 만들었는데, 지금 완성작은 v${a.final_no}예요. 새로 만들면 좋아요.</p>` : ''}
       <ol class="wa-steps">
         <li><b>변환 프롬프트 복사</b> · 어느 버전으로 만들까요?

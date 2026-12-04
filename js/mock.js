@@ -380,7 +380,7 @@ for i in range(1, 10):
           return {
             id: p.id, title: p.title, description: p.description, shared: p.shared, week: p.week ?? null, nickname: member(p.member_id).nickname,
             sid: w.mentor ? member(p.member_id).sid : null, mine, updated_at: t(p), final_no: p.final_no ?? null, final_at: p.final_at ?? null,
-            has_webapp: !!p.webapp, webapp_no: p.webapp_no ?? null, webapp_at: p.webapp_at ?? null, gh_url: p.webapp_url ?? null, has_own: !!p.webapp_own,
+            has_webapp: !!p.webapp, webapp_no: p.webapp_no ?? null, webapp_at: p.webapp_at ?? null, gh_url: p.webapp_url ?? null, has_own: !!p.webapp_own, own_at: p.webapp_own_at ?? null,
             webapp_req_at: w.mentor || mine ? p.webapp_req_at ?? null : null, webapp_req_note: w.mentor || mine ? p.webapp_req_note ?? null : null,
             versions: hide ? null : v.no, preview: hide ? '' : v.code.slice(0, 400), lines: hide ? null : lines(v.code),
             unseen: mine ? db.feedback.filter((f) => f.project_id === p.id && !f.seen).length : 0,
@@ -405,7 +405,7 @@ for i in range(1, 10):
         id: p.id, title: p.title, description: p.description, shared: p.shared, week: p.week ?? null, nickname: member(p.member_id).nickname,
         sid: c.mentor ? member(p.member_id).sid : null, mine: c.mine, mentor: c.mentor,
         updated_at: p.updated_at, final_no: p.final_no ?? null, final_at: p.final_at ?? null,
-        has_webapp: !!p.webapp, webapp_no: p.webapp_no ?? null, webapp_at: p.webapp_at ?? null, gh_url: p.webapp_url ?? null, has_own: !!p.webapp_own,
+        has_webapp: !!p.webapp, webapp_no: p.webapp_no ?? null, webapp_at: p.webapp_at ?? null, gh_url: p.webapp_url ?? null, has_own: !!p.webapp_own, own_at: p.webapp_own_at ?? null,
         webapp_req_at: c.mine || c.mentor ? p.webapp_req_at ?? null : null, webapp_req_note: c.mine || c.mentor ? p.webapp_req_note ?? null : null,
         latest: { no: v.no, code: v.code, note: v.note, created_at: v.created_at },
         versions: db.versions.filter((x) => x.project_id === p.id).sort((a, b) => b.no - a.no).map((x) => ({ no: x.no, note: x.note, created_at: x.created_at, lines: lines(x.code) })),
