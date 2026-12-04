@@ -3,21 +3,22 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>결과 보고서 · 멘토링 아카이브</title>
-<script src="config.js?v=20261203j"></script>
-<script src="js/weeks.js?v=20261203j"></script>
-<script src="js/mock.js?v=20261203j"></script>
-<script src="js/api.js?v=20261203j"></script>
-<script src="js/sheet-bridge.js?v=20261203j" data-week="6"></script>
+<title>최종보고서 · 학술 포스터 · 멘토링 아카이브</title>
+<script src="config.js?v=20261204a"></script>
+<script src="js/weeks.js?v=20261204a"></script>
+<script src="js/mock.js?v=20261204a"></script>
+<script src="js/api.js?v=20261204a"></script>
+<script src="js/zip.js?v=20261204a"></script>
+<script src="js/sheet-bridge.js?v=20261204a" data-week="6"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <style>
 /* =====================================================================
-   6주차 · 개인 활동 결과 보고서
-   - 자동 칸: 2~4주차 활동지 답, 대표 프로젝트의 버전·저장 메모·멘토 피드백, 핵심 코드, 웹앱, 올린 CSV
-   - 학생 칸: 빈칸만 쓰면 돼요. 쓰는 대로 멘토링 아카이브에 저장돼요 (활동지와 같은 방식)
-   - [미리 보기 · PDF]: 보고서 모양으로 보고 PDF로 저장해요 (인쇄 → PDF로 저장)
-   - [제출하기]: 보고서 이미지 + 항목별 답을 멘토링 아카이브에 저장해요. 멘토 현황판과 결과물 zip에 들어가요
+   6주차 · 최종보고서(A4) + 학술 포스터(A3)  — 학교 양식 그대로
+   - 자동 칸: 활동지 답, 프로젝트의 파이썬 코드(전체), 웹앱에서 꺼낸 JavaScript 핵심 코드
+   - 학생 칸: 읽어 보고 고치거나 빈칸을 채워요. 쓰는 대로 멘토링 아카이브에 저장돼요
+   - [미리 보기]: 종이 모양으로 봐요   - [받기]: PDF 2개 · 웹앱 html · 파이썬 py · 한꺼번에 zip
+   - [제출하기]: 포스터+보고서 그림과 항목별 답을 멘토링 아카이브에 저장해요
    ===================================================================== */
 :root {
   --bg: #f7fbff; --paper: #ffffff; --ink: #18233d; --sub: #5b6884; --line: #e4edf8; --line2: #d2deef; --soft: #f1f7ff;
@@ -78,80 +79,144 @@ h3 { font-size: 1rem; margin: 22px 0 8px; color: var(--rp); }
 .bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; padding: 12px 18px calc(12px + env(safe-area-inset-bottom, 0px)); }
 .bar-in { max-width: 860px; margin: 0 auto; display: flex; gap: 10px; align-items: center; }
 .bar .saved { flex: 1; min-width: 0; }
+[hidden] { display: none !important; }
+.codeview { margin: 0; max-height: 300px; overflow: auto; padding: 12px 14px; border: 1px solid var(--line2); border-radius: 10px; background: var(--soft); font: .86rem/1.5 var(--mono); white-space: pre; tab-size: 4; }
+.io3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.io3 .f { margin-top: 0; }
+.shots.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sec-poster { margin-top: 44px; padding: 20px 18px 22px; border: 2px solid #ff6b6b; border-radius: 14px; background: #fffafa; }
+.sec-poster h2 .n { background: #ffe1e1; color: #c0392b; }
+.gfiles { display: grid; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; font-size: .93rem; }
+.gfiles li { display: flex; gap: 8px; align-items: baseline; }
+.gfiles .ok { color: var(--done); font-weight: 700; } .gfiles .no { color: #c2410c; font-weight: 700; }
 
-/* 미리 보기 (보고서 모양) */
-.pv { position: fixed; inset: 0; z-index: 50; background: rgba(40, 60, 100, .45); display: none; flex-direction: column; }
+/* 미리 보기 */
+.pv { position: fixed; inset: 0; z-index: 50; background: rgba(40, 60, 100, .55); display: none; flex-direction: column; }
 .pv.on { display: flex; }
 .pv-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px)); background: #fff; border-bottom: 1px solid var(--line); }
-.pv-bar b { flex: 1; min-width: 0; }
-.pv-body { flex: 1; overflow: auto; padding: 20px 12px 40px; }
-.pv-msg { font-size: .9rem; color: var(--sub); }
+.pv-tabs { display: flex; gap: 6px; flex: 1; min-width: 0; flex-wrap: wrap; }
+.pv-tabs button.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+.pv-body { flex: 1; overflow: auto; padding: 18px 12px 40px; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+.pv-msg { width: 100%; max-width: 794px; margin: 0; padding: 10px 12px; border-radius: 10px; background: #fff4d6; color: #6b4d00; font-size: .92rem; }
+.pgwrap { flex: none; box-shadow: 0 20px 50px -24px rgba(20, 40, 90, .6); background: #fff; }
+.pgwrap .pg { transform-origin: 0 0; }
+#stage { position: absolute; left: -20000px; top: 0; }
+#stage .pgwrap { box-shadow: none; }
 
-/* 보고서 종이 (미리 보기 · 이미지 · PDF 모두 이 모양) */
-.paper { width: 820px; max-width: none; margin: 0 auto; background: #fff; color: #1d2433; padding: 44px 48px 40px; font-family: var(--font); font-size: 14px; line-height: 1.55; box-shadow: 0 20px 50px -24px rgba(20, 40, 90, .45); }
-.paper.capture { position: absolute; left: -10000px; top: 0; box-shadow: none; }
-.paper .ey { color: var(--rp); font-weight: 700; font-size: 14px; margin: 0; }
-.paper h1 { font-size: 30px; letter-spacing: -.02em; margin: 2px 0 18px; }
-.paper h2 { font-size: 19px; margin: 30px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--rp); display: block; }
-.paper h2 .no { color: var(--rp); margin-right: 6px; }
-.paper h3 { font-size: 15px; color: var(--rp); margin: 16px 0 6px; }
-.paper table { width: 100%; border-collapse: collapse; margin: 0 0 4px; }
-.paper th, .paper td { border: 1px solid var(--rp-line); padding: 7px 10px; text-align: left; vertical-align: top; }
-.paper tbody th { background: var(--rp-soft); color: var(--rp); width: 23%; font-weight: 700; }
-.paper thead th { background: var(--rp); color: #fff; text-align: center; }
-.paper td.ph { color: #9aa3b2; font-style: italic; }
-.paper td pre, .paper .code { margin: 0; white-space: pre-wrap; font-family: var(--mono); font-size: 12px; line-height: 1.5; }
-.paper .src { color: #7a8395; font-size: 12px; margin: 2px 0 10px; }
-.paper .imgs { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--rp-line); }
-.paper .imgs > div { border-right: 1px solid var(--rp-line); }
-.paper .imgs > div:last-child { border-right: 0; }
-.paper .imgs .box { height: 230px; display: grid; place-items: center; background: #f4f5f7; color: #9aa3b2; font-size: 13px; text-align: center; overflow: hidden; }
-.paper .imgs .box img { max-width: 100%; max-height: 230px; display: block; }
-.paper .imgs .cap { border-top: 1px solid var(--rp-line); text-align: center; font-weight: 700; padding: 6px; font-size: 13px; }
-.paper .foot { text-align: center; color: #9aa3b2; font-size: 11px; margin-top: 26px; }
-.paper .center { text-align: center; }
+/* 내려받기 창 */
+.dl { position: fixed; inset: 0; z-index: 60; background: rgba(10, 13, 20, .5); display: none; align-items: center; justify-content: center; padding: 16px; }
+.dl.on { display: flex; }
+.dl-box { width: min(560px, 100%); max-height: 100%; overflow: auto; background: #fff; border-radius: 20px; padding: 22px; box-shadow: 0 30px 60px -20px rgba(0, 0, 0, .5); }
+.dl-box h2 { margin: 0 0 4px; }
+.dl-note { margin: 14px 0 0; padding: 14px 16px; border-radius: 12px; background: #e8f7ee; border: 2px solid var(--done); color: #0a5c38; font-weight: 700; font-size: 1.05rem; }
+.dl-note small { display: block; margin-top: 4px; font-weight: 500; font-size: .88rem; color: #2c6b4c; }
+.dl-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+.dl-btns .primary { grid-column: 1 / -1; }
+.dl-btns button { min-height: 46px; }
+.dl-btns button small { display: block; font-weight: 500; font-size: .76rem; opacity: .8; }
+.dl-msg { min-height: 1.4em; margin: 12px 0 0; font-size: .92rem; color: var(--sub); }
+.dl-msg.bad { color: #c2410c; font-weight: 600; }
+.dl-foot { display: flex; justify-content: flex-end; margin-top: 12px; }
+
+/* ===== 종이: 최종보고서 (A4 = 794 × 1123px) ===== */
+.pg { position: relative; background: #fff; color: #1b2433; font-family: var(--font); overflow: hidden; word-break: keep-all; overflow-wrap: anywhere; text-align: left; }
+.pg p, .pg h1, .pg h2, .pg pre { margin: 0; }
+.pg pre { font: inherit; white-space: pre-wrap; word-break: break-all; overflow-wrap: anywhere; tab-size: 4; }
+.pg i { font-style: normal; color: #9aa6b8; margin: 0 4px; }
+.pg.a4 { width: 794px; height: 1123px; font-size: 12.5px; line-height: 1.6; }
+.a4 .ph { position: absolute; left: 64px; right: 64px; top: 30px; height: 26px; border-bottom: 1px solid #b9c7d8; text-align: right; font-size: 10.5px; color: #3b4a60; letter-spacing: .04em; }
+.a4 .pf { position: absolute; left: 0; right: 0; bottom: 30px; text-align: center; font-size: 10px; color: #6b7890; letter-spacing: .03em; }
+.a4 .pf b { color: #1b2433; }
+.a4 .pb { position: absolute; left: 64px; right: 64px; top: 80px; height: 968px; overflow: hidden; }
+.a4 .ey { font-size: 11px; font-weight: 700; margin-top: 14px; }
+.a4 h1 { font-size: 25px; letter-spacing: -.02em; line-height: 1.35; margin: 4px 0 10px; }
+.a4 .sec { display: block; font-size: 15.5px; font-weight: 700; margin: 20px 0 8px; padding: 0; border: 0; }
+.a4 .desc { font-size: 10.5px; color: #5b6884; margin: -2px 0 8px; }
+.a4 .ql { font-size: 11.5px; font-weight: 700; margin: 0 0 8px; }
+.a4 .ql small { font-weight: 400; font-size: 10px; color: #5b6884; margin-left: 6px; }
+.a4 .q { margin: 0 0 12px; }
+.a4 .bx { border: 1px solid #b9c7d8; background: #f6f8fb; padding: 9px 11px; }
+.a4 .bx.empty pre { color: #8a96a8; font-size: 10.5px; }
+.a4 .q.code pre { font: 10px/1.5 var(--mono); word-break: break-all; }
+.a4 .q.cont .bx { border-top-style: dashed; }
+.a4 table { width: 100%; border-collapse: collapse; margin: 0 0 12px; table-layout: fixed; }
+.a4 th, .a4 td { border: 1px solid #b9c7d8; padding: 7px 10px; text-align: left; vertical-align: top; font-size: 11.5px; }
+.a4 .info th { width: 17%; background: #eef2f7; font-weight: 700; }
+.a4 .info td { width: 33%; }
+.a4 .io th { background: #eef2f7; text-align: center; font-weight: 700; }
+.a4 .io td { height: 44px; }
+.a4 .io td.empty { color: #8a96a8; font-size: 10.5px; }
+.a4 .nt { font-size: 10px; color: #5b6884; margin: -4px 0 12px; }
+.a4 .grid4 { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid #b9c7d8; margin: 0 0 12px; }
+.a4 .grid4 div { height: 236px; border: 1px solid #b9c7d8; background: #fff center / contain no-repeat; display: grid; place-items: center; color: #a3adbd; font-size: 10.5px; }
+
+/* ===== 종이: 학술 포스터 (A3 = 1123 × 1587px) ===== */
+.pg.a3 { width: 1123px; height: 1587px; font-size: 14px; line-height: 1.55; }
+.a3 .po { position: absolute; inset: 26px; border: 2px solid #1b2a44; padding: 22px 24px 16px; display: flex; flex-direction: column; gap: 10px; }
+.a3 .ey { font-size: 13.5px; font-weight: 700; }
+.a3 h1 { font-size: 27px; letter-spacing: -.01em; line-height: 1.3; }
+.a3 h1 small { font-size: 11.5px; font-weight: 700; color: #5b6884; letter-spacing: .05em; margin-left: 8px; }
+.a3 .band { background: #ff6b6b; color: #fff; padding: 9px 14px 12px; min-height: 84px; }
+.a3 .band span { display: block; font-size: 11px; font-weight: 700; color: #1b2433; }
+.a3 .band b { display: block; font-size: 27px; line-height: 1.3; }
+.a3 .meta { display: grid; grid-template-columns: 1fr 1fr 1fr; border: 1px solid #c9d3e0; }
+.a3 .meta div { padding: 7px 10px; background: #f3f5fa; border-right: 1px solid #c9d3e0; font-size: 13.5px; }
+.a3 .meta div:last-child { border-right: 0; background: #fdf6e6; }
+.a3 .meta b { margin-right: 10px; font-size: 12.5px; }
+.a3 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; flex: none; }
+.a3 .row.r1 { height: 192px; } .a3 .row.r3 { height: 330px; } .a3 .row.r5 { height: 214px; }
+.a3 .row.r4 { flex: 1; min-height: 0; }
+.a3 .col { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.a3 .bar3 { background: #ff6b6b; color: #1b2433; font-weight: 700; font-size: 15px; padding: 3px 10px; flex: none; }
+.a3 .bar3.wide { grid-column: 1 / -1; }
+.a3 .sub3 { background: #f3f5fa; border: 1px solid #c9d3e0; border-bottom: 0; font-weight: 700; font-size: 12.5px; padding: 2px 8px; flex: none; }
+.a3 .hint3 { grid-column: 1 / -1; font-size: 12px; color: #5b6884; padding: 3px 2px; }
+.a3 .pbx { flex: 1; min-height: 0; border: 1px solid #c9d3e0; padding: 8px 10px; overflow: hidden; }
+.a3 .pbx.empty pre { color: #8a96a8; }
+.a3 .pbx.code pre { font-family: var(--mono); word-break: break-all; }
+.a3 .pimg { flex: 1; min-height: 0; border: 1px solid #c9d3e0; background: #fff center / contain no-repeat; display: grid; place-items: center; color: #a3adbd; font-size: 13px; }
+.a3 .tech { font-size: 11.5px; color: #5b6884; flex: none; }
+.a3 .tech b { color: #1b2433; margin-right: 6px; }
 
 @media (max-width: 640px) {
-  .sheet { padding: 20px 16px 24px; }
-  .who { grid-template-columns: 1fr 1fr; }
-  .who .date { grid-column: 1 / -1; }
-  .shots { grid-template-columns: 1fr; }
-  .rp-tools { flex-direction: column; align-items: stretch; }
-  .rp-tools button { width: 100%; }
-  .atab th { width: 34%; }
-  .bar .saved { display: none; }
-  .bar-in button { flex: 1; }
+  main { padding: 18px 12px 130px; }
+  .sheet { padding: 20px 14px 24px; }
+  .who, .io3 { grid-template-columns: 1fr; }
+  .shots, .shots.four { grid-template-columns: 1fr; }
+  .bar-in { flex-wrap: wrap; }
+  .bar .saved { flex-basis: 100%; }
+  .dl-btns { grid-template-columns: 1fr; }
 }
 @media print {
-  @page { size: A4; margin: 12mm; }
-  html, body { background: #fff !important; }
   body > *:not(.pv) { display: none !important; }
+  body { background: #fff; }
   .pv { position: static; display: block !important; background: none; }
-  .pv-bar { display: none !important; }
-  .pv-body { overflow: visible; padding: 0; }
-  .paper { width: auto; padding: 0; box-shadow: none; font-size: 12.5px; }
-  .paper * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .paper h2 { break-after: avoid; }
-  .paper tr, .paper .imgs, .paper h3 { break-inside: avoid; }
+  .pv-bar, .pv-msg { display: none !important; }
+  .pv-body { display: block; overflow: visible; padding: 0; }
+  .pgwrap { width: auto !important; height: auto !important; box-shadow: none; break-after: page; }
+  .pgwrap .pg { transform: none !important; }
+  .pg, .pg * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
-<link rel="stylesheet" href="css/sheet.css?v=20261203j">
+<link rel="stylesheet" href="css/sheet.css?v=20261204a">
+<style id="pgSize"></style>
 </head>
 <body>
 <main>
   <div class="sheet">
-    <h1>개인 활동 <mark>결과 보고서</mark></h1>
-    <p class="goal">2~6주차 동안 한 일을 보고서 한 장으로 정리해요. <b>자동</b> 표시 칸은 활동지·코드·피드백에서 저절로 채워지고, <b>빈칸만</b> 쓰면 돼요. 쓰는 대로 저장되고, 다 쓰면 맨 아래 [제출하기]를 눌러요.</p>
+    <h1>최종보고서 · <mark>학술 포스터</mark></h1>
+    <p class="goal">학교에 내는 <b>최종보고서</b>(A4)와 <b>학술 포스터</b>(A3)를 여기서 써요. 활동지·코드·웹앱에서 가져올 수 있는 칸은 <b>자동으로 채워져</b> 있어요. 읽어 보고 내 말로 고친 뒤, 빈칸을 채워요. 쓰는 대로 저장돼요.</p>
 
     <div class="who">
       <div><label for="sid">학번</label><input type="text" id="sid" inputmode="numeric" autocomplete="off"></div>
       <div><label for="sname">이름</label><input type="text" id="sname" autocomplete="off"></div>
-      <div class="date"><label for="sdate">일자</label><input type="date" id="sdate"></div>
+      <div><label for="period">활동기간</label><input type="text" id="period" value="2026. 10. ~ 2026. 11. (총 5주차)" readonly tabindex="-1"></div>
     </div>
     <div class="rp-tools"><span class="grow" id="autoMsg" role="status">자동 칸을 준비하는 중…</span>
       <button type="button" class="small" id="reloadAuto">자동 칸 다시 불러오기</button>
-      <button type="button" class="small" id="previewBtn2" data-toggle="paper">보고서 모양으로 보기</button></div>
+      <button type="button" class="small" id="previewBtn2" data-toggle="pv">미리 보기</button>
+      <button type="button" class="small" id="dlBtn2" data-toggle="dl">⬇ PDF · 압축파일 받기</button></div>
     <span id="progText" hidden></span>
     <div id="form"></div>
   </div>
@@ -159,421 +224,618 @@ h3 { font-size: 1rem; margin: 22px 0 8px; color: var(--rp); }
 
 <div class="bar"><div class="bar-in">
   <span class="saved">쓰는 내용은 멘토링 아카이브에 자동으로 저장돼요</span>
-  <button type="button" class="ghost" id="previewBtn">미리 보기 · PDF</button>
+  <button type="button" class="ghost" id="previewBtn">미리 보기</button>
+  <button type="button" class="ghost" id="dlBtn">⬇ 받기</button>
   <button type="button" class="primary" id="saveBtn">제출하기</button>
 </div></div>
 
-<div class="pv" id="pv" role="dialog" aria-modal="true" aria-labelledby="pvTitle">
-  <div class="pv-bar"><b id="pvTitle">보고서 미리 보기</b>
-    <span class="pv-msg" id="pvMsg"></span>
-    <button type="button" class="small" id="imgBtn" hidden>이미지로 받기</button>
-    <button type="button" class="small" id="printBtn">PDF로 저장 (인쇄)</button>
+<div class="pv" id="pv" role="dialog" aria-modal="true" aria-label="미리 보기">
+  <div class="pv-bar">
+    <div class="pv-tabs"><button type="button" class="small on" data-doc="report">최종보고서</button><button type="button" class="small" data-doc="poster">학술 포스터</button></div>
+    <button type="button" class="small" id="pvDl">⬇ 받기</button>
+    <button type="button" class="small" id="printBtn" title="PDF 만들기가 안 될 때: 인쇄 창에서 'PDF로 저장'을 골라요">인쇄</button>
     <button type="button" class="small" id="pvClose">닫기</button></div>
-  <div class="pv-body"><div class="paper" id="paper"></div></div>
+  <div class="pv-body" id="pvBody"></div>
 </div>
+
+<div class="dl" id="dl" role="dialog" aria-modal="true" aria-labelledby="dlTitle"><div class="dl-box">
+  <h2 id="dlTitle">⬇ 결과물 받기</h2>
+  <p class="hint" style="margin:0">보고서 2개는 PDF로, 웹앱과 파이썬 코드는 파일 그대로 받아요.</p>
+  <ul class="gfiles" id="dlFiles"></ul>
+  <p class="dl-note" id="dlNote" hidden>클래스룸에 html 파일과 python 파일을 업로드하세요.<small id="dlNoteSub"></small></p>
+  <div class="dl-btns">
+    <button type="button" class="primary" data-get="zip">📦 한꺼번에 받기 (압축파일)<small>보고서 PDF 2개 + 웹앱 html + 파이썬 py</small></button>
+    <button type="button" class="ghost" data-get="report">최종보고서 PDF</button>
+    <button type="button" class="ghost" data-get="poster">학술 포스터 PDF</button>
+    <button type="button" class="ghost" data-get="html">웹앱 코드 (.html)</button>
+    <button type="button" class="ghost" data-get="py">파이썬 코드 (.py)</button>
+  </div>
+  <p class="dl-msg" id="dlMsg" role="status"></p>
+  <div class="dl-foot"><button type="button" class="small" id="dlClose">닫기</button></div>
+</div></div>
+
+<div id="stage" aria-hidden="true"></div>
 
 <script>
 'use strict';
 const KEY = SheetBridge.key('mentoring-report-v1');
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const FIELDN = window.PYSHARE_FIELDS || {};
-const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const hhmm = (iso) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
-const ymd = (iso) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()}`; };
-const csvRows = (t) => Math.max(0, String(t || '').split(/\r\n|\n|\r/).filter((l) => l.trim()).length - 1);
+const t = (v) => String(v ?? '').trim();
+const empty = (v) => !t(v);
+const join = (...a) => a.map(t).filter(Boolean).join('\n');
+const PERIOD_R = '2026. 10. ~ 2026. 11 (총 5주차)', PERIOD_P = '2026. 10. ~ 2026. 11.';
+const NOTE = '클래스룸에 html 파일과 python 파일을 업로드하세요.';
 
-// 저장되는 모양: f = 학생이 쓴 칸, seed = 자동으로 채워 넣었던 값, auto = 자동 칸 (불러온 때의 모습), img = 화면 사진, pid = 대표 프로젝트
-let D = { f: {}, seed: {}, auto: null, img: {}, pid: null, sdate: '' };
+// 저장되는 것: f = 쓴 칸, seed = 자동으로 채워 넣었던 값, img = 실행 화면 사진, pid = 프로젝트, codeNo = 코드 버전, sid·name = 쓴 사람
+//   (파이썬 코드 전체와 웹앱은 저장하지 않고 열 때마다 프로젝트에서 가져와요)
+let D = { v: 2, f: {}, seed: {}, img: {}, pid: null, codeNo: null, sid: '', name: '' };
+// 열 때마다 가져오는 것
+let X = { auto: null, title: '', desc: '', code: '', html: '', ghUrl: '', projects: [], at: null };
 
-// 학생이 쓰는 칸 (이 목록만 고치면 칸이 바뀌어요)
-const FIELDS = {
-  topic:     { label: '나의 주제 (한 문장)', ph: '예) 우리 반 친구들이 어디에서 공부할 때 가장 오래 공부하는지 알아본다', rows: 2 },
-  core:      { label: '핵심 기능 1~2가지', ph: '예) 장소별 평균 공부 시간 구하기, 막대그래프로 보여 주기', rows: 2 },
-  changed:   { label: '기획에서 가장 크게 바뀐 점과 그 이유', ph: '예) 설문 질문을 5개에서 3개로 줄였어요. AI 피드백에서 질문이 많으면 응답이 줄어든다고 했기 때문이에요.', rows: 3 },
-  keyCode:   { label: '내가 직접 짠 핵심 코드', ph: '# 함수 하나나 핵심 부분을 붙여 넣어요 (주석 포함)', rows: 9, mono: true },
-  keyWhat:   { label: '이 코드가 하는 일 (입력 → 처리 → 출력)', ph: '예) 설문 CSV를 읽어서 → 장소별 평균을 구하고 → 가장 긴 곳을 문장으로 알려 줘요', rows: 2 },
-  grow:      { label: '코드가 어떻게 발전했는지 (처음 → 최종)', ph: '예) v1은 예시 그대로였는데, v3에서 내 설문 CSV로 바꾸고 v5에서 그래프를 넣었어요', rows: 3 },
-  runOut:    { label: '실행 결과 (실행 결과 칸에 나온 글자 그대로)', ph: '실행 결과를 복사해서 붙여 넣어요', rows: 6, mono: true },
-  resultSay: { label: '결과에서 알게 된 것 (결과 문장)', ph: '예) 우리 반은 독서실에서 공부할 때 평균 3.9시간으로 가장 오래 공부했어요', rows: 2 },
-  notApplied:{ label: 'AI 피드백 중 반영하지 않은 것과 그 이유', ph: '예) 웹 크롤링으로 데이터를 모으라고 했지만, 개인정보 문제가 있어서 설문으로만 했어요', rows: 3 },
-  aiCare:    { label: 'AI를 쓸 때 조심한 점', ph: '예) 이름·학번은 넣지 않았고, AI가 알려 준 내용은 다른 자료로 한 번 더 확인했어요', rows: 2 },
-  title:     { label: '프로젝트 제목', ph: '예) 우리 반 공부 장소 분석기', rows: 1 },
-  oneLine:   { label: '한 줄 소개', ph: '이 프로젝트를 한 문장으로 소개해요', rows: 2 },
-  howTo:     { label: '사용 방법 (시작 → 입력 → 결과)', ph: '예) 웹앱을 열고 → 장소를 고르면 → 평균 공부 시간과 그래프가 나와요', rows: 2 },
-  features:  { label: '이 프로젝트만의 특징 2~3가지', ph: '예) 우리 반 진짜 설문으로 만들었어요 / 결과를 문장으로 알려 줘요', rows: 3 },
-  audience:  { label: '발표회에서 받은 질문·의견', ph: '친구들이나 선생님이 해 준 말 (이름은 쓰지 않아요)', rows: 2 },
-  hard:      { label: '가장 어려웠던 점', ph: '만들면서 막혔던 부분', rows: 2 },
-  solved:    { label: '해결한 방법', ph: '어떻게 해결했는지 (오류 안내, 멘토 피드백, AI에게 물어본 방법 등)', rows: 2 },
-  learnedAI: { label: 'AI 활용으로 배운 점', ph: 'AI와 함께 만들면서 알게 된 점', rows: 2 },
-  next:      { label: '다음에 해 보고 싶은 것', ph: '더 넣고 싶은 기능이나 해 보고 싶은 프로젝트', rows: 2 },
+/* ---------- 칸 목록 (이 목록만 고치면 칸이 바뀌어요). 번호와 질문은 학교 양식 그대로예요 ---------- */
+const F = {
+  title: { label: '프로그램명', ph: '예) 오늘 뭐 입지? 기온별 옷차림 추천기', rows: 1 },
+  r21: { label: '① 어떤 프로그램을 만들었으며, 만들게 된 이유는 무엇인가요?', ph: '무엇을 하는 프로그램인지, 왜 만들었는지 써요', rows: 3 },
+  r22: { label: '② 프로그램의 주요 기능과 사용 방법을 설명해 보세요.', ph: '주요 기능 2~3가지와 쓰는 순서 (시작 → 입력 → 결과)', rows: 3 },
+  ioIn: { label: '입력 (INPUT)', ph: '예) 오늘 기온, 비 오는지', rows: 2 },
+  ioProc: { label: '처리 (PROCESS)', ph: '예) 기온 구간에 맞는 옷을 고름', rows: 2 },
+  ioOut: { label: '출력 (OUTPUT)', ph: '예) 추천 옷차림 문장', rows: 2 },
+  r32: { label: '② 가장 중요한 코드 부분은 무엇이며, 변수·조건문·반복문 등은 어떤 역할을 하나요?', ph: '예) recommend 함수가 가장 중요해요. temp 변수에 기온을 담고, if/elif 조건문으로 구간을 나눠요…', rows: 4 },
+  r41: { label: '① 어떤 문제나 어려움이 있었나요? (발생한 상황)', ph: '오류가 났거나 막혔던 상황, 또는 고치고 싶었던 기능', rows: 3 },
+  r42: { label: '② 문제를 해결하기 위해 무엇을 확인하고 시도했나요? (해결 과정)', ph: '오류 안내 읽기, 멘토 피드백, AI에게 물어본 방법, 직접 바꿔 본 것', rows: 3 },
+  r43: { label: '③ 수정한 결과 무엇이 달라졌나요? (개선 결과)', ph: '고친 뒤에 무엇이 좋아졌는지', rows: 3 },
+  js: { label: '5-2. AI가 변환한 JavaScript 핵심 코드', ph: '// 웹앱 코드에서 파이썬의 핵심 부분과 짝이 되는 JavaScript 코드', rows: 10, mono: true },
+  r61: { label: '① 새롭게 이해한 프로그래밍 개념이나 가장 기억에 남는 경험은 무엇인가요?', ph: '', rows: 3 },
+  r62: { label: '② 프로그램을 더 발전시킨다면 어떤 기능을 추가하거나 개선하고 싶나요?', ph: '', rows: 3 },
+  p01: { label: '01. 프로그램 소개', ph: '프로그램의 주요 기능, 사용 방법과 특징을 소개해요', rows: 4, from: '보고서 2-②' },
+  p02: { label: '02. 제작 배경 및 목적', ph: '어떤 아이디어에서 시작했으며, 이 프로그램을 만든 이유와 목적', rows: 4, from: '보고서 2-①' },
+  p03: { label: '03. 알고리즘 동작 원리', ph: '입력 → 처리 → 출력의 흐름을 단계별로. 변수·조건문·반복문의 역할도 써요', rows: 6, from: '보고서 3' },
+  pCode: { label: '03. 내가 직접 작성한 Python 핵심 코드', ph: '# 핵심 함수 하나 (20줄 안쪽이 보기 좋아요)', rows: 9, mono: true, from: '내 코드의 첫 함수' },
+  p05: { label: '05. 생성형 AI 활용 경험', ph: '프로젝트를 하면서 생성형 AI를 어떻게 활용했나요? 추가로 요청한 수정, 직접 확인한 점, 느낀 점', rows: 4 },
+  p06: { label: '06. 활동 성찰 및 발전 방향', ph: '새롭게 이해한 점, 앞으로 추가하거나 개선하고 싶은 기능', rows: 4, from: '보고서 6' },
 };
-const SHOTS = { shot1: '결과 화면 (그래프·실행 결과)', shot2: '웹앱 화면' };
+const SHOTS = { shot1: '실행 화면 ① (예: 시작 화면)', shot2: '실행 화면 ② (예: 결과 화면)', shot3: '실행 화면 ③', shot4: '실행 화면 ④' };
+const SHOT_MAX = { shot1: 50000, shot2: 50000, shot3: 28000, shot4: 28000 };   // 글자 수 (보고서 답은 모두 합쳐 200KB까지 저장돼요)
 
 function save() {
-  D.sdate = $('sdate').value;
+  if (SheetBridge.mode === 'student') { D.sid = $('sid').value; D.name = $('sname').value; }
   try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) {}
   progress();
 }
 function load() {
   let d = null;
   try { d = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
-  if (d && typeof d === 'object') D = { f: d.f || {}, seed: d.seed || {}, auto: d.auto || null, img: d.img || {}, pid: d.pid || null, sdate: d.sdate || '' };
-  $('sdate').value = D.sdate || today();
+  if (!d || typeof d !== 'object') return;
+  const oldProj = (d.auto && d.auto.proj) || {};
+  D = { v: 2, f: d.f || {}, seed: d.seed || {}, img: d.img || {}, pid: d.pid || null, codeNo: d.codeNo || oldProj.codeNo || null,
+    sid: d.sid || (d.auto && d.auto.sid) || '', name: d.name || (d.auto && d.auto.name) || '' };
 }
+const who = () => ({ sid: t($('sid').value) || D.sid, name: t($('sname').value) || D.name });
 function progress() {
-  const keys = Object.keys(FIELDS), n = keys.filter((k) => String(D.f[k] || '').trim()).length;
+  const keys = Object.keys(F), n = keys.filter((k) => !empty(D.f[k])).length;
   $('progText').textContent = `칸 ${keys.length}개 중 ${n}개 채움`;
 }
 
-/* ---------- 자동 칸: 활동지 · 코드 · 파일에서 모아요 (학생만) ---------- */
+/* ---------- 자동 칸 ---------- */
 // 코드에서 첫 함수(위 주석 포함)를 꺼내요. 함수가 없으면 앞 15줄
 function keyCodeOf(code) {
   const L = String(code || '').replace(/\t/g, '    ').split('\n');
   const i = L.findIndex((l) => /^def\s+\w+/.test(l));
-  if (i < 0) return L.filter((l, k) => k < 40).join('\n').trim().split('\n').slice(0, 15).join('\n');
+  if (i < 0) return L.slice(0, 40).join('\n').trim().split('\n').slice(0, 15).join('\n');
   let s = i; while (s > 0 && /^#/.test(L[s - 1])) s--;
   let e = i + 1; while (e < L.length && (L[e].trim() === '' || /^\s/.test(L[e]))) e++;
   while (e > i + 1 && !L[e - 1].trim()) e--;
-  return L.slice(s, e).join('\n');
+  return L.slice(s, Math.min(e, s + 30)).join('\n');
 }
-async function refreshAuto() {
-  if (SheetBridge.mode !== 'student') return;
-  const call = SheetBridge.call, me = SheetBridge.me || {};
-  msg('자동 칸을 불러오는 중…');
-  try {
-    const [s2, s3, s4, list, files] = await Promise.all([
-      ...[2, 3, 4].map((w) => call('cs_sheet_get', { p_week: w }).catch(() => null)),
-      call('cs_list'), call('cs_files').catch(() => []),
-    ]);
-    const a2 = (s2 && s2.answers) || {}, a3 = (s3 && s3.answers) || {}, a4 = (s4 && s4.answers) || {};
-    const st3 = a3.state || {}, st4 = a4.state || {}, ev3 = st3.ev || {}, ev4 = st4.ev || {};
-    const t = (v) => String(v ?? '').trim();
-    const picked = (st4.picked && st4.picked.length ? st4.picked : st3.picked && st3.picked.length ? st3.picked : a2.picked || []).slice(0, 2);
-    const mine = (list || []).filter((p) => p.mine);
-    let pid = D.pid;
-    if (!mine.some((p) => p.id === pid)) {
-      const best = mine.find((p) => p.final_no) || mine.slice().sort((x, y) => y.versions - x.versions || new Date(y.updated_at) - new Date(x.updated_at))[0];
-      pid = best ? best.id : null;
+// 웹앱(HTML)에서 파이썬 함수·상수와 이름이 같은 JavaScript 부분을 꺼내요. 없으면 화면을 건드리지 않는 함수들
+function jsCore(html, py) {
+  const src = [...String(html || '').matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]).join('\n');
+  if (!src.trim()) return '';
+  let L = src.replace(/\t/g, '  ').split('\n');
+  const ind = Math.min(...L.filter((l) => l.trim()).map((l) => l.match(/^ */)[0].length));
+  L = L.map((l) => l.slice(ind));
+  const start = /^(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)|^(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=/;
+  const chunks = [];
+  for (let i = 0; i < L.length;) {
+    const m = L[i].match(start);
+    if (!m) { i++; continue; }
+    let s = i; while (s > 0 && /^(\/\/|\/\*|\*)/.test(L[s - 1])) s--;
+    let depth = 0, e = i;
+    for (; e < L.length; e++) {
+      const line = L[e].replace(/(['"`])(?:\\.|(?!\1).)*\1/g, '""').replace(/\/\/.*$/, '');
+      for (const c of line) { if ('{[('.includes(c)) depth++; else if ('}])'.includes(c)) depth--; }
+      if (depth <= 0 && !/[=,(+]\s*$/.test(line)) break;
     }
-    let proj = null;
-    const p = mine.find((x) => x.id === pid);
-    if (p && p.unseen) proj = { id: p.id, title: p.title, description: p.description || '', week: p.week, final_no: p.final_no, has_webapp: p.has_webapp, unseen: p.unseen };
-    else if (p) {
-      const d = await call('cs_get', { p_id: p.id });   // 새 피드백이 없을 때만 열어요 (읽음 표시가 바뀌지 않게)
-      const no = d.final_no || d.latest.no;
-      const v = no === d.latest.no ? d.latest : await call('cs_version', { p_id: p.id, p_no: no });
-      proj = { id: d.id, title: d.title, description: d.description || '', week: d.week, final_no: d.final_no, has_webapp: d.has_webapp,
-        codeNo: no, code: v.code,
-        versions: (d.versions || []).slice().reverse().map((x) => ({ no: x.no, at: x.created_at, note: x.note || '', lines: x.lines,
-          fb: (d.feedback || []).filter((f) => f.version_no === x.no).map((f) => f.body) })) };
-    }
-    // 웹앱이 GitHub Pages(apps/p번호.html)에도 올라가 있으면 그 주소를 써요 (로그인 없이 열려요)
-    if (proj && proj.has_webapp && /^https?:$/.test(location.protocol)) {
-      const gh = new URL(`apps/p${proj.id}.html`, location.href).href;
-      try { const r = await fetch(gh, { method: 'HEAD', cache: 'no-store' }); if (r.ok) proj.ghUrl = gh; } catch (e) {}
-    }
-    const design = {};
-    if (picked.includes('data')) design.data = [
-      ['설문 질문', ['q1', 'q2', 'q3', 'q4'].map((k) => t(ev3['d1.' + k])).filter(Boolean).map((q, i) => `${i + 1}. ${q}`).join('\n')],
-      ['모은 응답 수', t(ev4['d1.n']) ? t(ev4['d1.n']) + '명 (4주차 기준)' : ''],
-      ['분석한 CSV', (files || []).map((f) => `${f.name} (${csvRows(f.content)}줄)`).join('\n')],
-    ];
-    if (picked.includes('web')) design.web = [
-      ['입력 → 규칙 → 출력', [t(ev3['w1.in']), t(ev3['w1.rule']), t(ev3['w1.out'])].filter(Boolean).join(' → ')],
-      ['규칙 표', ['r1', 'r2', 'r3', 'r4', 'r5'].map((k) => t(ev3['w2.' + k])).filter(Boolean).join('\n')],
-      ['원하는 화면', t(ev3['w3.screen'])],
-    ];
-    if (picked.includes('sec')) design.sec = [
-      ['문제점과 출처', [[ev3['s1.p1'], ev3['s1.src1']], [ev3['s1.p2'], ev3['s1.src2']]].filter(([a]) => t(a)).map(([a, b]) => `${t(a)}${t(b) ? ` (출처: ${t(b)})` : ''}`).join('\n')],
-      ['해결 방법', [t(ev3['s2.f1']), t(ev3['s2.f2'])].filter(Boolean).join('\n')],
-      ['캠페인 핵심 기능', t(ev3['s3.feat'])],
-    ];
-    if (picked.includes('own')) design.own = [
-      ['핵심 기능', ['f1', 'f2', 'f3', 'f4'].map((k) => t(ev3['o1.' + k])).filter(Boolean).map((q, i) => `${i + 1}. ${q}`).join('\n')],
-      ['입력 → 처리 → 출력', [t(ev3['o2.in']), t(ev3['o2.proc']), t(ev3['o2.out'])].filter(Boolean).join(' → ')],
-      ['화면과 진행 순서', t(ev3['o3.screen'])],
-    ];
-    // 학생이 활동지에서 직접 바꾸거나 추가한 할 일
-    const myRows = [];
-    [[3, st3, ev3], [4, st4, ev4]].forEach(([n, st, ev]) => {
-      Object.entries((st && st.custom) || {}).forEach(([id, c]) => { const v = t(ev[id + '.my']); if (v) myRows.push([`${n}주차 · ${t(c && c.title) || '바꾼 할 일'}`, v]); });
-      ((st && st.extra) || []).forEach((x) => { const v = t(ev[x.id + '.my']); if (v) myRows.push([`${n}주차 · ${t(x.title) || '추가한 할 일'}`, v]); });
-    });
-    if (myRows.length) design.my = myRows;
-    const auto = {
-      at: new Date().toISOString(), sid: me.sid || '', name: me.nickname || '', picked,
-      w2: { who: t(a2.who), what: t(a2.what), goal: t(a2.goal), sentence: SheetBridge.carryFrom(a2).topic || '', submitted: !!(s2 && s2.submitted_at) },
-      w3: { topic: t(a3.topic), ai: t(a3.aiFeedback), reflect: t(a3.reflect) },
-      w4: { topic: t(a4.topic), ai: t(a4.aiFeedback), reflect: t(a4.reflect) },
-      io: { in: t(ev4['c3.in']) || t(ev3['w1.in']) || t(ev3['o2.in']), proc: t(ev4['c3.proc']) || t(ev3['w1.rule']) || t(ev3['o2.proc']), out: t(ev4['c3.out']) || t(ev3['w1.out']) || t(ev3['o2.out']) },
-      design,
-      projects: mine.map((x) => ({ id: x.id, title: x.title, week: x.week, versions: x.versions, final_no: x.final_no })),
-      weekly: mine.filter((x) => x.week).sort((a, b) => a.week - b.week || a.id - b.id).map((x) => ({ week: x.week, title: x.title, versions: x.versions, final: !!x.final_no })),
-      proj,
-    };
-    const before = JSON.stringify([D.auto && { ...D.auto, at: 0 }, D.pid]);
-    D.auto = auto; D.pid = pid;
-    seedFields();
-    if (JSON.stringify([{ ...auto, at: 0 }, D.pid]) !== before) save();
-    render();
-    msg(`자동 칸은 ${hhmm(auto.at)}에 불러왔어요. 활동지나 코드를 고쳤다면 [자동 칸 다시 불러오기]를 눌러요.`);
-  } catch (e) { msg('자동 칸을 불러오지 못했어요: ' + (e.message || '인터넷 연결을 확인해 주세요'), true); }
-}
-// 자동으로 채워 넣는 학생 칸: 아직 안 고쳤으면(=예전에 채워 넣은 값 그대로면) 새 값으로 바꿔요
-function seedFields() {
-  const A = D.auto || {}, P = A.proj || {};
-  const val = { topic: A.w4 && A.w4.topic || A.w3 && A.w3.topic || A.w2 && A.w2.sentence || '', title: P.title || '', oneLine: P.description || '', keyCode: P.code ? keyCodeOf(P.code) : '' };
-  Object.entries(val).forEach(([k, v]) => {
-    if (!v) return;
-    if (D.f[k] === undefined || D.f[k] === '' || D.f[k] === D.seed[k]) { D.f[k] = v; D.seed[k] = v; }
-  });
+    chunks.push({ name: m[1] || m[2], fn: !!m[1] || /=>|function/.test(L[i]), text: L.slice(s, e + 1).join('\n') });
+    i = e + 1;
+  }
+  const norm = (s) => s.replace(/_/g, '').toLowerCase();
+  const P = String(py || '');
+  const names = new Set([...P.matchAll(/^\s*def\s+(\w+)/gm), ...P.matchAll(/^([A-Z][A-Z0-9_]{2,})\s*=/gm)].map((m) => norm(m[1])));
+  const dom = /document\.|addEventListener|innerHTML|querySelector|textContent|\$\(/;
+  let pick = chunks.filter((c) => names.has(norm(c.name))), cap = 60;
+  if (!pick.length) cap = 40;
+  if (!pick.length) pick = chunks.filter((c) => c.fn && !dom.test(c.text));
+  if (!pick.length) pick = chunks.filter((c) => c.fn);
+  const out = []; let lines = 0, size = 0;
+  for (const c of pick) {
+    const n = c.text.split('\n').length;
+    if (out.length && (lines + n > cap || size + c.text.length > 6000)) continue;
+    out.push(c.text.length > 6000 ? c.text.slice(0, 6000) + '\n// … (이어지는 부분은 웹앱 코드 파일에 있어요)' : c.text); lines += n; size += c.text.length;
+  }
+  return out.join('\n\n');
 }
 function msg(text, bad) { const m = $('autoMsg'); m.textContent = text; m.classList.toggle('bad', !!bad); }
 
-/* ---------- 화면 (쓰는 곳) ---------- */
-const empty = (v) => !String(v ?? '').trim();
-const cell = (v, ph) => (empty(v) ? `<td class="empty">${esc(ph || '아직 없어요')}</td>` : `<td><pre>${esc(v)}</pre></td>`);
-const hid = (label, value) => `<input type="hidden" aria-label="${esc(label)}" value="${esc(value || '')}">`;
-function field(k) {
-  const F = FIELDS[k], seeded = D.seed[k] !== undefined && D.f[k] === D.seed[k] && !empty(D.f[k]);
-  const tag = k === 'topic' ? 'textarea id="topic"' : `textarea id="f_${k}"`;
-  return `<div class="f"><div class="lab-row"><label class="lab" for="${k === 'topic' ? 'topic' : 'f_' + k}">${esc(F.label)}</label>${seeded ? '<span class="chip seed">자동으로 채움 · 고쳐도 돼요</span>' : ''}</div>
-    <${tag} data-f="${k}" rows="${F.rows}" ${F.mono ? 'class="mono" spellcheck="false"' : ''} placeholder="${esc(F.ph)}">${esc(D.f[k] || '')}</textarea></div>`;
+// 프로젝트의 파이썬 코드와 웹앱을 가져와요 (학생: 내 것, 멘토 보기: 학생이 고른 프로젝트)
+async function loadProject(p) {
+  const call = SheetBridge.call;
+  let w = null;
+  try { w = await call('cs_webapp', { p_id: p.id }); } catch (e) {}
+  X.html = (w && w.html) || ''; X.ghUrl = (w && w.gh_url) || p.gh_url || '';
+  X.title = (w && w.title) || p.title || ''; X.desc = (w && w.description) || p.description || '';
+  // 웹앱을 만든 코드 → 완성작 → 가장 새 코드 순서로 골라요
+  const no = (w && w.html && w.webapp_no) || (w && w.final_no) || p.final_no || p.versions || D.codeNo;
+  X.code = '';
+  if (no) { try { const v = await call('cs_version', { p_id: p.id, p_no: no }); X.code = v.code || ''; D.codeNo = v.no; } catch (e) {} }
 }
-const autoChip = '<span class="chip auto">자동</span>';
-function render() {
-  const A = D.auto, P = (A && A.proj) || null, view = SheetBridge.mode === 'view';
-  const fieldName = (k) => FIELDN[k] || k;
-  const designTitle = (k) => (k === 'my' ? '내가 바꾸거나 추가한 할 일' : fieldName(k) + ' 설계');
-  const noAuto = !A ? `<p class="warnbox">${SheetBridge.mode === 'preview' ? '멘토 미리보기예요. 학생으로 들어오면 활동지·코드에서 자동 칸이 채워져요.' : view ? '이 학생은 아직 자동 칸을 불러오지 않았어요.' : '자동 칸을 불러오면 여기에 채워져요.'}</p>` : '';
-  const rows = (pairs) => pairs.map(([l, v, ph]) => `<tr><th>${esc(l)}</th>${cell(v, ph)}</tr>`).join('');
-  const hids = (sec, pairs) => pairs.map(([l, v]) => hid(`${sec} · ${l}`, v)).join('');
-  // 1. 기획
-  const plan = A ? [['분야', (A.picked || []).map(fieldName).join(', '), '활동지에서 고른 분야'], ['누구를 위해', A.w2.who], ['무엇을 만들어', A.w2.what], ['무엇을 알아내거나 해결', A.w2.goal],
-    ['입력', A.io.in], ['처리', A.io.proc], ['출력', A.io.out]] : [];
-  const designHTML = A ? Object.entries(A.design || {}).map(([k, pairs]) => `<h3>${esc(designTitle(k))} ${autoChip}</h3><div class="tscroll"><table class="atab"><tbody>${rows(pairs)}</tbody></table></div>${hids(fieldName(k), pairs)}`).join('') : '';
-  const grow = A ? [['2주차 처음 기획', A.w2.sentence], ['3주차 (AI 피드백 반영)', [A.w3.topic, A.w3.reflect && '반영: ' + A.w3.reflect].filter(Boolean).join('\n')], ['4주차 (AI 피드백 반영)', [A.w4.topic, A.w4.reflect && '반영: ' + A.w4.reflect].filter(Boolean).join('\n')]] : [];
-  // 2. 코드
-  const projSel = A && A.projects.length ? `<div class="pick"><label class="lab" for="pidSel">대표 프로젝트 (보고서에 넣을 코드)</label>
-      <select id="pidSel">${A.projects.map((x) => `<option value="${x.id}" ${x.id === D.pid ? 'selected' : ''}>${esc(x.title)}${x.week ? ` · ${x.week}주차` : ''} · v${x.versions}${x.final_no ? ' ★ 완성작' : ''}</option>`).join('')}</select></div>` : '';
-  const verRows = P && P.versions ? P.versions.map((v) => `<tr><td class="center">v${v.no}${v.no === P.final_no ? ' ★' : ''}</td><td class="nw">${ymd(v.at)}</td><td>${esc(v.note || '-')}</td><td>${v.fb.length ? v.fb.map((b) => esc(b)).join('<br>') : '-'}</td></tr>`).join('') : '';
-  const verTable = P ? (P.unseen ? `<p class="warnbox">이 프로젝트에 <b>새 피드백 ${P.unseen}개</b>가 있어요. <a href="./#p${P.id}">코드 화면</a>에서 먼저 읽고 와서 [자동 칸 다시 불러오기]를 눌러요.</p>`
-    : `<div class="tscroll"><table class="atab"><thead><tr><th>버전</th><th>저장한 날</th><th>저장 메모</th><th>멘토 피드백</th></tr></thead><tbody>${verRows}</tbody></table></div>
-      ${(P.versions || []).map((v) => hid(`버전 v${v.no}`, `${ymd(v.at)} · 메모: ${v.note || '-'}${v.fb.length ? ' · 피드백: ' + v.fb.join(' / ') : ''}`)).join('')}`)
-    : (A ? '<p class="warnbox">아직 저장한 코드가 없어요. 코드를 만들고 저장한 다음 [자동 칸 다시 불러오기]를 눌러요.</p>' : '');
-  const weekly = A && A.weekly.length ? `<h3>주차별 코드 ${autoChip}</h3><div class="tscroll"><table class="atab"><tbody>${A.weekly.map((w) => `<tr><th>${w.week}주차</th><td>${esc(w.title)} · v${w.versions}${w.final ? ' ★ 완성작' : ''}</td></tr>`).join('')}</tbody></table></div>
-    ${hid('주차별 코드', A.weekly.map((w) => `${w.week}주차 ${w.title} v${w.versions}`).join(' / '))}` : '';
-  // 3. 결과
-  const webUrl = P && P.has_webapp ? (P.ghUrl || new URL('./#a' + P.id, location.href).href) : '';
-  const shotHTML = Object.entries(SHOTS).map(([k, l]) => `<div class="shot"><b>${esc(l)}</b>
-      ${D.img[k] ? `<img src="${D.img[k]}" alt="${esc(l)}">` : '<span class="hint" style="margin:0">아직 없어요. 화면을 캡처해서 올려요.</span>'}
-      <div class="acts"><input type="file" accept="image/*" id="up_${k}" data-shot="${k}"><label class="small" for="up_${k}">${D.img[k] ? '바꾸기' : '사진 올리기'}</label>
-      ${D.img[k] ? `<button type="button" class="small" data-rmshot="${k}">지우기</button>` : ''}</div></div>`).join('');
-  // 4. AI
-  const ai = A ? [['3주차 AI 피드백', A.w3.ai, '3주차 활동지에 붙여 넣은 AI 답'], ['3주차에 반영한 것', A.w3.reflect], ['4주차 AI 피드백', A.w4.ai, '4주차 활동지에 붙여 넣은 AI 답'], ['4주차에 반영한 것', A.w4.reflect]] : [];
+async function refreshAuto() {
+  const mode = SheetBridge.mode;
+  if (mode === 'preview') return;
+  msg('자동 칸을 불러오는 중…');
+  try {
+    if (mode === 'view') {
+      if (D.pid) await loadProject({ id: D.pid });
+      render();
+      msg('학생이 쓴 보고서예요 (읽기 전용). [미리 보기]로 모양을 보고, [받기]로 PDF·압축파일을 받을 수 있어요.');
+      return;
+    }
+    const call = SheetBridge.call;
+    const [s2, s3, s4, list] = await Promise.all([...[2, 3, 4].map((w) => call('cs_sheet_get', { p_week: w }).catch(() => null)), call('cs_list')]);
+    const a2 = (s2 && s2.answers) || {}, a3 = (s3 && s3.answers) || {}, a4 = (s4 && s4.answers) || {};
+    const ev3 = (a3.state || {}).ev || {}, ev4 = (a4.state || {}).ev || {};
+    const mine = (list || []).filter((p) => p.mine);
+    let p = mine.find((x) => x.id === D.pid);
+    if (!p) p = mine.find((x) => x.has_webapp && x.final_no) || mine.find((x) => x.has_webapp) || mine.find((x) => x.final_no)
+      || mine.slice().sort((x, y) => (y.versions || 0) - (x.versions || 0) || new Date(y.updated_at) - new Date(x.updated_at))[0];
+    const before = JSON.stringify(D);
+    D.pid = p ? p.id : null;
+    X.projects = mine.map((x) => ({ id: x.id, title: x.title, versions: x.versions, final: !!x.final_no, webapp: !!x.has_webapp }));
+    if (p) await loadProject(p); else { X.code = ''; X.html = ''; X.title = ''; X.desc = ''; X.ghUrl = ''; }
+    const feat = ['f1', 'f2', 'f3', 'f4'].map((k) => t(ev3['o1.' + k])).filter(Boolean).join(', ') || t(ev3['s3.feat']);
+    X.auto = {
+      sentence: t(a4.topic) || t(a3.topic) || SheetBridge.carryFrom(a2).topic || '',
+      feat, screen: t(ev3['w3.screen']) || t(ev3['o3.screen']),
+      reflect: t(a4.reflect) || t(a3.reflect),
+      io: { in: t(ev4['c3.in']) || t(ev3['w1.in']) || t(ev3['o2.in']), proc: t(ev4['c3.proc']) || t(ev3['w1.rule']) || t(ev3['o2.proc']), out: t(ev4['c3.out']) || t(ev3['w1.out']) || t(ev3['o2.out']) },
+    };
+    X.at = new Date().toISOString();
+    seedAll();
+    if (JSON.stringify(D) !== before) save();
+    render();
+    msg(`자동 칸은 ${hhmm(X.at)}에 불러왔어요. 활동지나 코드를 고쳤다면 [자동 칸 다시 불러오기]를 눌러요.`);
+  } catch (e) { msg('자동 칸을 불러오지 못했어요: ' + (e.message || '인터넷 연결을 확인해 주세요'), true); }
+}
+// 자동으로 채우는 값. 아직 안 고친 칸(= 예전에 채워 넣은 값 그대로인 칸)만 새 값으로 바꿔요
+function seedAll() {
+  const A = X.auto || {}, o = D.f, io = A.io || {};
+  const put = (k, v) => { v = t(v); if (v && (empty(D.f[k]) || D.f[k] === D.seed[k])) { D.f[k] = v; D.seed[k] = v; } };
+  put('title', X.title);
+  put('r21', join(X.desc || o.oneLine, A.sentence || o.topic));
+  put('r22', join(o.features || o.core || (A.feat && '주요 기능: ' + A.feat), o.howTo && '사용 방법: ' + o.howTo));
+  put('ioIn', io.in); put('ioProc', io.proc); put('ioOut', io.out);
+  put('r32', o.keyWhat);
+  put('r41', o.hard); put('r42', o.solved); put('r43', o.changed || o.grow);
+  put('js', jsCore(X.html, X.code));
+  put('r61', A.reflect); put('r62', o.next);
+  put('pCode', o.keyCode || keyCodeOf(X.code));
+  put('p05', join(o.learnedAI, o.aiCare && '조심한 점: ' + o.aiCare, o.notApplied && 'AI 제안 중 반영하지 않은 것: ' + o.notApplied));
+  follow();
+}
+// 포스터 칸은 보고서 칸을 따라가요 (포스터 칸을 직접 고치기 전까지)
+function follow() {
+  const f = D.f, changed = [];
+  const put = (k, v) => { v = t(v); if (v && (empty(f[k]) || f[k] === D.seed[k]) && f[k] !== v) { f[k] = v; D.seed[k] = v; changed.push(k); } };
+  put('p01', f.r22); put('p02', f.r21);
+  put('p03', join(f.ioIn && '입력: ' + f.ioIn, f.ioProc && '처리: ' + f.ioProc, f.ioOut && '출력: ' + f.ioOut, f.r32));
+  put('p06', join(f.r61, f.r62));
+  return changed;
+}
 
-  $('form').innerHTML = `${noAuto}
-    <section>
-      <h2><span class="n">1</span>프로젝트 기획</h2>
-      <p class="hint">2~4주차 활동지에서 자동으로 채워져요. 비어 있으면 그 주 활동지를 먼저 채워요.</p>
-      ${A ? `<h3>기획 내용 ${autoChip}</h3><div class="tscroll"><table class="atab"><tbody>${rows(plan)}</tbody></table></div>${hids('기획', plan)}` : ''}
-      ${field('topic')}${field('core')}
-      ${designHTML}
-      ${A ? `<h3>기획 발전 과정 ${autoChip}</h3><div class="tscroll"><table class="atab"><tbody>${rows(grow)}</tbody></table></div>${hids('발전 과정', grow)}` : ''}
-      ${field('changed')}
-    </section>
-    <section>
-      <h2><span class="n">2</span>파이썬 코드 발전 과정</h2>
-      <p class="hint">대표 프로젝트의 버전 기록(저장 메모·멘토 피드백)이 자동으로 들어가요. 핵심 코드는 첫 함수를 꺼내 왔어요. 더 중요한 부분이 있으면 바꿔요.</p>
-      ${projSel}
-      ${P ? `<h3>버전 기록 · ${esc(P.title)} ${autoChip}</h3>` : ''}${verTable}
-      ${weekly}
-      ${field('keyCode')}${field('keyWhat')}${field('grow')}
-    </section>
-    <section>
-      <h2><span class="n">3</span>결과 화면</h2>
-      <p class="hint">코드를 ▶ 실행한 결과와 화면 사진을 넣어요. 사진은 작게 줄여서 저장해요.</p>
-      ${field('runOut')}${field('resultSay')}
-      <div class="shots">${shotHTML}</div>
-      ${A ? `<h3>웹앱 ${autoChip}</h3><div class="tscroll"><table class="atab"><tbody><tr><th>웹앱</th>${webUrl ? `<td><span class="weblink">${esc(webUrl)}</span></td>` : '<td class="empty">멘토가 웹앱을 올리면 주소가 생겨요</td>'}</tr></tbody></table></div>${hid('웹앱 주소', webUrl)}` : ''}
-    </section>
-    <section>
-      <h2><span class="n">4</span>AI 활용 기록</h2>
-      <p class="hint">3·4주차 활동지에 붙여 넣은 AI 피드백과 반영한 것이 자동으로 들어가요.</p>
-      ${A ? `<div class="tscroll"><table class="atab"><tbody>${rows(ai)}</tbody></table></div>${hids('AI', ai)}` : ''}
-      ${field('notApplied')}${field('aiCare')}
-    </section>
-    <section>
-      <h2><span class="n">5</span>완성된 프로젝트 소개</h2>
-      ${field('title')}${field('oneLine')}${field('howTo')}${field('features')}${field('audience')}
-    </section>
-    <section>
-      <h2><span class="n">6</span>완성 소감</h2>
-      ${field('hard')}${field('solved')}${field('learnedAI')}${field('next')}
-    </section>`;
-  bindForm();
-  progress();
+/* ---------- 화면 (쓰는 곳) ---------- */
+function field(k) {
+  const c = F[k], seeded = D.seed[k] !== undefined && D.f[k] === D.seed[k] && !empty(D.f[k]);
+  const id = k === 'title' ? 'topic' : 'f_' + k;
+  const chip = `<span class="chip seed" data-chip="${k}" ${seeded ? '' : 'hidden'}>${c.from ? esc(c.from) + '에서 가져옴' : '자동으로 채움'} · 고쳐도 돼요</span>`;
+  const box = c.rows === 1 ? `<input type="text" id="${id}" data-f="${k}" maxlength="80" placeholder="${esc(c.ph)}" value="${esc(D.f[k] || '')}" autocomplete="off">`
+    : `<textarea id="${id}" data-f="${k}" rows="${c.rows}" ${c.mono ? 'class="mono" spellcheck="false"' : ''} placeholder="${esc(c.ph)}">${esc(D.f[k] || '')}</textarea>`;
+  return `<div class="f"><div class="lab-row"><label class="lab" for="${id}">${esc(c.label)}</label>${chip}</div>${box}</div>`;
 }
-function grow(el) { if (el.classList.contains('mono')) return; el.style.height = 'auto'; el.style.height = Math.min(480, el.scrollHeight + 2) + 'px'; }
+const sec = (n, title, body, cls) => `<section${cls ? ` class="${cls}"` : ''}><h2><span class="n">${n}</span>${title}</h2>${body}</section>`;
+function shotsHTML() {
+  const view = SheetBridge.mode === 'view';
+  return `<div class="shots four">${Object.entries(SHOTS).map(([k, label]) => `<div class="shot"><b>${esc(label)}</b>
+    ${D.img[k] ? `<img src="${D.img[k]}" alt="${esc(label)}">` : '<span class="hint" style="margin:0">아직 없어요</span>'}
+    ${view ? '' : `<div class="acts"><label class="small" for="up_${k}">${D.img[k] ? '바꾸기' : '사진 넣기'}</label><input type="file" id="up_${k}" data-shot="${k}" accept="image/*">
+      ${D.img[k] ? `<button type="button" class="small" data-rmshot="${k}">빼기</button>` : ''}</div>`}</div>`).join('')}</div>`;
+}
+function render() {
+  const mode = SheetBridge.mode, lines = X.code ? X.code.replace(/\s+$/, '').split('\n').length : 0;
+  const pick = X.projects.length > 1 ? `<div class="pick"><label class="lab" for="pidSel">보고서에 쓸 프로젝트</label><select id="pidSel">${X.projects.map((p) =>
+    `<option value="${p.id}" ${p.id === D.pid ? 'selected' : ''}>${esc(p.title)} (v${p.versions}${p.final ? ' · 완성작' : ''}${p.webapp ? ' · 웹앱' : ''})</option>`).join('')}</select></div>` : '';
+  const noProj = mode === 'student' && X.at && !D.pid ? '<p class="warnbox">아직 저장한 코드가 없어요. <a href="./#mine">멘토링 아카이브</a>에서 코드를 저장한 뒤 [자동 칸 다시 불러오기]를 눌러요.</p>' : '';
+  const codeBox = X.code ? `<pre class="codeview" tabindex="0">${esc(X.code)}</pre>`
+    : `<p class="warnbox">${mode === 'preview' ? '멘토 미리보기예요. 학생 화면에서는 프로젝트의 파이썬 코드가 여기에 들어가요.' : '파이썬 코드를 아직 가져오지 못했어요.'}</p>`;
+  const webInfo = X.html ? '<span class="chip auto">웹앱 있음</span>' : X.ghUrl ? '<span class="chip auto">내가 올린 웹앱 주소 있음</span>' : '';
+  $('form').innerHTML =
+    sec('1', '기본 정보', `<p class="hint">학번·이름·활동기간은 자동이에요.</p>${field('title')}${pick}${noProj}`)
+    + sec('2', '프로그램 소개', field('r21') + field('r22'))
+    + sec('3', '핵심 알고리즘 설명', `<p class="hint">직접 작성한 Python 코드의 동작 원리를 자신의 말로 설명해 보세요.</p>
+        <p class="lab">① 프로그램의 입력 → 처리 → 출력 흐름을 정리해 보세요.</p><div class="io3">${field('ioIn')}${field('ioProc')}${field('ioOut')}</div>${field('r32')}`)
+    + sec('4', '문제 해결 및 개선 과정', `<p class="hint">Python 코드를 직접 구현하면서 겪은 오류·어려움 또는 기능 개선 경험을 작성하세요. 특별한 오류가 없었다면, 직접 구현한 기능을 개선하거나 코드를 수정한 경험을 써도 됩니다.</p>${field('r41')}${field('r42')}${field('r43')}`)
+    + sec('5', '최종 결과물', `<div class="f"><div class="lab-row"><span class="lab">5-1. Python 원본 코드 (전체)</span><span class="chip auto">자동${lines ? ` · v${D.codeNo} · ${lines}줄` : ''}</span></div>${codeBox}
+        <p class="hint" style="margin:6px 0 0">${X.html ? '웹앱을 만들 때 쓴 코드예요.' : '완성작(없으면 가장 새 코드)이에요.'} 코드를 고치려면 멘토링 아카이브에서 저장한 뒤 [자동 칸 다시 불러오기]를 눌러요.</p></div>
+        ${field('js')}<p class="hint" style="margin:6px 0 0">HTML·CSS 전체 코드를 붙여 넣는 것이 아니라, 원본 Python의 동작에 대응하는 JavaScript 핵심 코드만 넣어요. ${webInfo}</p>
+        <div class="f"><span class="lab">5-3. 최종 프로그램 실행 화면</span><p class="hint">완성된 웹앱의 실행 화면을 캡처해서 넣어요 (윈도우: <b>Win + Shift + S</b>). ①·②는 포스터에도 들어가요.</p>${shotsHTML()}</div>`)
+    + sec('6', '활동 소감 및 발전 방향', field('r61') + field('r62'))
+    + sec('P', '학술 포스터 (A3 한 장)', `<p class="hint">포스터는 칸 크기가 정해져 있어요. 보고서에서 가져온 글을 <b>짧게 다듬어요</b>. 길면 글자가 작아져요. 프로젝트 제목·학번·이름·실행 화면 ①②는 위에서 가져와요.</p>
+        ${field('p01')}${field('p02')}${field('p03')}${field('pCode')}${field('p05')}${field('p06')}`, 'sec-poster');
+  bindForm(); progress();
+}
+function grow(el) { if (el.tagName !== 'TEXTAREA' || el.classList.contains('mono')) return; el.style.height = 'auto'; el.style.height = Math.min(480, el.scrollHeight + 2) + 'px'; }
+function chipOf(k) { const c = document.querySelector(`[data-chip="${k}"]`); if (c) c.hidden = !(D.seed[k] !== undefined && D.f[k] === D.seed[k] && !empty(D.f[k])); }
 function bindForm() {
   document.querySelectorAll('[data-f]').forEach((el) => {
     grow(el);
-    el.addEventListener('input', () => { D.f[el.dataset.f] = el.value; grow(el); save(); });
+    el.addEventListener('input', () => {
+      const k = el.dataset.f; D.f[k] = el.value; grow(el); chipOf(k);
+      follow().forEach((c) => { const x = $('f_' + c); if (x && x !== document.activeElement) { x.value = D.f[c]; grow(x); } chipOf(c); });
+      save();
+    });
   });
   const sel = $('pidSel');
-  sel && sel.addEventListener('change', () => { D.pid = Number(sel.value); save(); refreshAuto(); });
+  sel && sel.addEventListener('change', () => { D.pid = Number(sel.value); D.codeNo = null; save(); refreshAuto(); });
   document.querySelectorAll('[data-shot]').forEach((inp) => inp.addEventListener('change', async () => {
     const f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
-    try { D.img[inp.dataset.shot] = await shrink(f); save(); render(); }
+    const k = inp.dataset.shot, url = URL.createObjectURL(f);
+    try { D.img[k] = await shrink(url, SHOT_MAX[k]); save(); render(); }
     catch (e) { msg('사진을 넣지 못했어요. 다른 사진으로 해 보세요.', true); }
+    finally { URL.revokeObjectURL(url); }
   }));
+  if (SheetBridge.mode === 'view') document.querySelectorAll('#form input, #form textarea, #form select').forEach((x) => { x.readOnly = true; if (x.tagName === 'SELECT') x.disabled = true; });
   document.querySelectorAll('[data-rmshot]').forEach((b) => b.addEventListener('click', () => { delete D.img[b.dataset.rmshot]; save(); render(); }));
 }
-// 화면 사진을 작게: 폭 900px 이하 JPEG, 70KB 안으로 (보고서 답은 모두 합쳐 200KB까지 저장돼요)
-async function shrink(file) {
-  const url = URL.createObjectURL(file);
-  try {
-    const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
-    let w = Math.min(900, img.naturalWidth), q = 0.72, out = '';
-    for (let k = 0; k < 8; k++) {
-      const h = Math.round(img.naturalHeight * w / img.naturalWidth);
-      const c = document.createElement('canvas'); c.width = w; c.height = h;
-      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(img, 0, 0, w, h);
-      out = c.toDataURL('image/jpeg', q);
-      if (out.length <= 70000) return out;
-      if (q > 0.45) q -= 0.12; else w = Math.round(w * 0.8);
+// 실행 화면 사진을 작게 (폭 900px 이하 JPEG, 정해 둔 크기 안으로)
+async function shrink(src, max) {
+  const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+  let w = Math.min(900, img.naturalWidth), q = 0.74, out = '';
+  for (let k = 0; k < 10; k++) {
+    const h = Math.round(img.naturalHeight * w / img.naturalWidth);
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(img, 0, 0, w, h);
+    out = c.toDataURL('image/jpeg', q);
+    if (out.length <= max) return out;
+    if (q > 0.5) q -= 0.12; else w = Math.round(w * 0.82);
+  }
+  return out;
+}
+// 예전 보고서에 넣었던 큰 사진은 새 크기에 맞게 줄여요
+async function fixOldImages() {
+  let changed = false;
+  for (const k of Object.keys(D.img)) {
+    if (!SHOTS[k]) { delete D.img[k]; changed = true; continue; }
+    if (D.img[k].length > SHOT_MAX[k] + 2000) { try { D.img[k] = await shrink(D.img[k], SHOT_MAX[k]); changed = true; } catch (e) {} }
+  }
+  if (changed) { save(); render(); }
+}
+
+/* ---------- 종이 만들기 ---------- */
+const PH = '여기에 내용을 작성하세요.';
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+const clean = (v) => String(v ?? '').replace(/\t/g, '    ').replace(/\s+$/, '');
+function qBlock(label, text, o = {}) {
+  const d = el('div', 'q' + (o.code ? ' code' : ''), (label ? `<p class="ql">${label}</p>` : '') + `<div class="bx${empty(text) ? ' empty' : ''}" style="min-height:${o.min || 64}px"><pre></pre></div>`);
+  d.querySelector('pre').textContent = empty(text) ? (o.ph || PH) : clean(text);
+  d.dataset.split = '1';
+  return d;
+}
+const bg = (src) => (src ? ` style="background-image:url('${src}')"` : '');
+// 최종보고서: 칸을 위에서부터 쌓고, 넘치면 다음 쪽으로 넘겨요 (긴 코드는 줄 단위로 나눠요)
+function buildReport(host) {
+  const W = who(), f = D.f, pages = [];
+  let pb = null;
+  const newPage = () => {
+    const pg = el('div', 'pg a4', '<div class="ph">온양고등학교 <i>|</i> 학생 멘토링</div><div class="pb"></div><div class="pf"></div>');
+    const wrap = el('div', 'pgwrap'); wrap.appendChild(pg); host.appendChild(wrap);
+    pages.push(pg); pb = pg.querySelector('.pb');
+  };
+  const fits = () => pb.scrollHeight <= pb.clientHeight + 1;
+  const add = (node) => {
+    pb.appendChild(node);
+    if (fits()) return;
+    const first = [...pb.children].every((c) => c === node || c.classList.contains('keep'));
+    const pre = node.dataset.split ? node.querySelector('pre') : null;
+    if (pre) {
+      const bx = node.querySelector('.bx'), minH = bx.style.minHeight; bx.style.minHeight = '0';
+      const lines = pre.textContent.split('\n');
+      let lo = 0, hi = lines.length - 1;
+      while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); pre.textContent = lines.slice(0, mid).join('\n'); if (fits()) lo = mid; else hi = mid - 1; }
+      if (lo >= 1 && (lo >= Math.min(3, lines.length - 1) || first)) {
+        pre.textContent = lines.slice(0, lo).join('\n');
+        const rest = node.cloneNode(true); rest.dataset.split = '1';
+        rest.querySelector('pre').textContent = lines.slice(lo).join('\n');
+        const ql = rest.querySelector('.ql'); if (ql) ql.remove();
+        rest.classList.add('cont');
+        newPage(); add(rest); return;
+      }
+      pre.textContent = lines.join('\n'); bx.style.minHeight = minH;
     }
-    return out;
-  } finally { URL.revokeObjectURL(url); }
+    if (first) return;
+    node.remove();
+    const tail = [];
+    while (pb.lastElementChild && pb.lastElementChild.classList.contains('keep')) { tail.unshift(pb.lastElementChild); pb.lastElementChild.remove(); }
+    newPage(); tail.forEach((x) => pb.appendChild(x)); add(node);
+  };
+  const head = (text) => add(el('p', 'sec keep', text));
+  const desc = (text) => add(el('p', 'desc keep', text));
+  const td = (v) => (empty(v) ? '<td class="empty">여기에 작성하세요.</td>' : `<td><pre>${esc(clean(v))}</pre></td>`);
+
+  newPage();
+  add(el('div', 'keep', '<p class="ey">2026학년도 · 프로그래밍 및 AI 관련 분야 멘토링</p><h1>프로그래밍 및 AI 프로젝트 최종보고서</h1>'));
+  head('1.&nbsp; 기본 정보');
+  add(el('table', 'info', `<tr><th>학번</th><td>${esc(W.sid)}</td><th>이름</th><td>${esc(W.name)}</td></tr><tr><th>프로그램명</th><td>${esc(t(f.title))}</td><th>활동기간</th><td>${PERIOD_R}</td></tr>`));
+  head('2.&nbsp; 프로그램 소개');
+  add(qBlock('① 어떤 프로그램을 만들었으며, 만들게 된 이유는 무엇인가요?', f.r21, { min: 70 }));
+  add(qBlock('② 프로그램의 주요 기능과 사용 방법을 설명해 보세요.', f.r22, { min: 70 }));
+  head('3.&nbsp; 핵심 알고리즘 설명');
+  desc('직접 작성한 Python 코드의 동작 원리를 자신의 말로 설명해 보세요.');
+  add(el('div', '', `<p class="ql">① 프로그램의 입력 → 처리 → 출력 흐름을 정리해 보세요.</p><table class="io"><tr><th>입력(INPUT)</th><th>처리(PROCESS)</th><th>출력(OUTPUT)</th></tr><tr>${td(f.ioIn)}${td(f.ioProc)}${td(f.ioOut)}</tr></table>`));
+  add(qBlock('② 가장 중요한 코드 부분은 무엇이며, 변수·조건문·반복문 등은 어떤 역할을 하나요?', f.r32, { min: 90 }));
+  head('4.&nbsp; 문제 해결 및 개선 과정');
+  desc('Python 코드를 직접 구현하면서 겪은 오류·어려움 또는 기능 개선 경험을 작성하세요.');
+  add(qBlock('① 어떤 문제나 어려움이 있었나요? (발생한 상황)', f.r41, { min: 100 }));
+  add(qBlock('② 문제를 해결하기 위해 무엇을 확인하고 시도했나요? (해결 과정)', f.r42, { min: 100 }));
+  add(qBlock('③ 수정한 결과 무엇이 달라졌나요? (개선 결과)', f.r43, { min: 100 }));
+  add(el('p', 'nt', '※ 특별한 오류가 없었다면, 직접 구현한 기능을 개선하거나 코드를 수정한 경험을 작성해도 됩니다.'));
+  newPage();
+  head('5.&nbsp; 최종 결과물');
+  desc('학생이 작성한 코드와 생성형 AI가 변환한 코드를 아래에 제시하세요.');
+  add(qBlock('5-1. Python 원본 코드 <small>학생이 직접 작성한 Python 코드 전체</small>', X.code, { min: 180, code: true, ph: '여기에 코드 텍스트를 붙여 넣으세요.' }));
+  add(qBlock('5-2. AI가 변환한 JavaScript 핵심 코드 <small>Python 핵심 알고리즘에 대응하는 JavaScript 코드</small>', f.js, { min: 180, code: true, ph: '여기에 코드 텍스트를 붙여 넣으세요.' }));
+  add(el('p', 'nt', 'HTML·CSS 전체 코드를 붙여 넣는 것이 아니라, 원본 Python의 동작에 대응하는 JavaScript 핵심 코드를 제시합니다.'));
+  add(el('div', '', `<p class="ql">5-3. 최종 프로그램 실행 화면</p><p class="desc">완성된 웹 애플리케이션의 실행 화면입니다.</p>
+    <div class="grid4">${['shot1', 'shot2', 'shot3', 'shot4'].map((k) => `<div${bg(D.img[k])}></div>`).join('')}</div>`));
+  head('6.&nbsp; 활동 소감 및 발전 방향');
+  add(qBlock('① 새롭게 이해한 프로그래밍 개념이나 가장 기억에 남는 경험은 무엇인가요?', f.r61, { min: 70 }));
+  add(qBlock('② 프로그램을 더 발전시킨다면 어떤 기능을 추가하거나 개선하고 싶나요?', f.r62, { min: 70 }));
+  pages.forEach((pg, i) => { pg.querySelector('.pf').innerHTML = `2026학년도 프로그래밍 프로젝트 최종보고서 · 온양고등학교 <i>|</i> <b>${i + 1}</b>`; });
+  return { pages, over: [] };
 }
-
-/* ---------- 보고서 모양 (미리 보기 · 이미지 · PDF) ---------- */
-function renderPaper() {
-  const A = D.auto || { picked: [], w2: {}, w3: {}, w4: {}, io: {}, design: {}, weekly: [] }, P = A.proj || null, fv = (k) => D.f[k] || '';
-  const fieldName = (k) => FIELDN[k] || k;
-  const designTitle = (k) => (k === 'my' ? '내가 바꾸거나 추가한 할 일' : fieldName(k) + ' 설계');
-  const td = (v, ph) => (empty(v) ? `<td class="ph">【${esc(ph)}】</td>` : `<td><pre style="font-family:inherit;font-size:inherit;white-space:pre-wrap;margin:0">${esc(v)}</pre></td>`);
-  const kv = (pairs) => `<table><tbody>${pairs.map(([l, v, ph]) => `<tr><th>${esc(l)}</th>${td(v, ph || l)}</tr>`).join('')}</tbody></table>`;
-  const name = `${A.name || $('sname').value || ''}${(A.sid || $('sid').value) ? ' / ' + (A.sid || $('sid').value) : ''}`;
-  const tools = ['파이썬 (멘토링 아카이브)', 'Gemini · ChatGPT'].concat((A.picked || []).includes('data') ? ['구글폼'] : []).join(', ');
-  const webUrl = P && P.has_webapp ? (P.ghUrl || new URL('./#a' + P.id, location.href).href) : '';
-  const img = (k, cap) => `<div><div class="box">${D.img[k] ? `<img src="${D.img[k]}" alt="">` : `[ 이미지 ]<br>${esc(cap)}`}</div><div class="cap">${esc(cap)}</div></div>`;
-  $('paper').innerHTML = `
-    <p class="ey">2026 AI 프로젝트 멘토링 · 온양고</p>
-    <h1>개인 활동 결과 보고서</h1>
-    ${kv([['이름 / 학번', name, '학생 이름 / 학번'], ['프로젝트 제목', fv('title'), '완성된 프로젝트 제목'], ['분야', (A.picked || []).map(fieldName).join(', '), '데이터 분석 / 미니 웹앱 / AI 윤리·보안'],
-      ['활동 기간', '2026. 10. ~ 2026. 11. (2주차 ~ 6주차)'], ['사용 도구', tools]])}
-    <h2><span class="no">1.</span>프로젝트 기획</h2>
-    <h3>가. 기획 내용</h3>
-    ${kv([['주제 (한 문장)', fv('topic'), '누구를 위해 / 무엇을 만들어 / 무엇을 알아내거나 해결'], ['누구를 위해', A.w2.who], ['무엇을 만들어', A.w2.what], ['알아내거나 해결할 것', A.w2.goal],
-      ['입력', A.io.in, '어떤 데이터나 값을 받는지'], ['처리', A.io.proc, '어떤 계산이나 규칙을 쓰는지'], ['출력', A.io.out, '무엇을 보여 주는지'], ['핵심 기능', fv('core')]])}
-    <p class="src">※ 자료 출처: 2주차 주제 정하기 → 3·4주차 설계 (입력 · 처리 · 출력)</p>
-    ${Object.entries(A.design || {}).map(([k, pairs], i) => `<h3>${i ? '' : '나. '}${esc(designTitle(k))}</h3>${kv(pairs)}`).join('') || '<h3>나. 분야별 설계</h3>' + kv([['설계 내용', '', '설문 질문 · 규칙 표 · 캠페인 문제점과 해결 방법']])}
-    <h3>다. 기획 발전 과정</h3>
-    <table><thead><tr><th>2주차 처음 기획</th><th>3~4주차 보완 후 (AI 피드백·멘토 피드백 반영)</th></tr></thead>
-      <tbody><tr>${td(A.w2.sentence, '처음 구상했던 주제')}${td([A.w3.topic, A.w4.topic && A.w4.topic !== A.w3.topic ? A.w4.topic : ''].filter(Boolean).join('\n'), '바뀌거나 새로 추가된 내용')}</tr>
-      <tr><th colspan="2" style="background:var(--rp-soft);color:var(--rp);text-align:left">가장 크게 바뀐 점과 그 이유</th></tr><tr>${td(fv('changed'), '무엇이 왜 바뀌었는지').replace('<td', '<td colspan="2"')}</tr></tbody></table>
-
-    <h2><span class="no">2.</span>파이썬 코드 발전 과정</h2>
-    <h3>가. 버전 기록${P ? ` · ${esc(P.title)}` : ''}</h3>
-    <table><thead><tr><th style="width:9%">버전</th><th style="width:12%">저장한 날</th><th style="width:34%">저장 메모 (바꾼 내용)</th><th>멘토 피드백</th></tr></thead><tbody>
-      ${P && P.versions && P.versions.length ? P.versions.map((v) => `<tr><td class="center">v${v.no}${v.no === P.final_no ? ' ★' : ''}</td><td class="center">${ymd(v.at)}</td><td>${esc(v.note || '-')}</td><td>${v.fb.length ? v.fb.map(esc).join('<br>') : '-'}</td></tr>`).join('')
-        : '<tr><td class="ph center" colspan="4">【저장한 버전이 여기에 들어가요】</td></tr>'}
-    </tbody></table>
-    <p class="src">※ 자료 출처: 멘토링 아카이브의 버전 기록 (저장할 때 쓴 메모와 버전마다 받은 멘토 피드백)</p>
-    ${A.weekly && A.weekly.length ? kv([['주차별 코드', A.weekly.map((w) => `${w.week}주차 · ${w.title} (v${w.versions})${w.final ? ' ★ 완성작' : ''}`).join('\n')]]) : ''}
-    <h3>나. 내가 직접 짠 핵심 코드</h3>
-    <table><tbody><tr><td>${empty(fv('keyCode')) ? '<span style="color:#9aa3b2;font-style:italic">【함수 하나나 핵심 부분 (주석 포함)】</span>' : `<pre class="code">${esc(fv('keyCode'))}</pre>`}</td></tr></tbody></table>
-    ${kv([['이 코드가 하는 일', fv('keyWhat'), '입력 → 처리 → 출력'], ['코드의 발전', fv('grow'), '처음 → 최종으로 어떻게 바뀌었는지']])}
-
-    <h2><span class="no">3.</span>결과 화면</h2>
-    <table><tbody><tr><th>실행 결과</th><td>${empty(fv('runOut')) ? '<span style="color:#9aa3b2;font-style:italic">【실행 결과 칸에 나온 글자】</span>' : `<pre class="code">${esc(fv('runOut'))}</pre>`}</td></tr></tbody></table>
-    ${kv([['알게 된 것', fv('resultSay'), '결과 문장']])}
-    <div class="imgs" style="margin-top:8px">${img('shot1', SHOTS.shot1)}${img('shot2', SHOTS.shot2)}</div>
-    ${kv([['웹앱 주소', webUrl, '멘토가 웹앱을 올리면 생기는 주소']])}
-
-    <h2><span class="no">4.</span>AI 활용 기록</h2>
-    ${kv([['3주차 AI 피드백', A.w3.ai, '3주차에 AI에게 받은 피드백'], ['3주차에 반영한 것', A.w3.reflect], ['4주차 AI 피드백', A.w4.ai, '4주차에 AI에게 받은 피드백'], ['4주차에 반영한 것', A.w4.reflect],
-      ['반영하지 않은 것과 이유', fv('notApplied')], ['AI를 쓸 때 조심한 점', fv('aiCare')]])}
-    <p class="src">※ 자료 출처: 3·4주차 활동지 "AI에게 피드백 받기"</p>
-
-    <h2><span class="no">5.</span>완성된 프로젝트 소개</h2>
-    ${kv([['프로젝트 제목', fv('title')], ['한 줄 소개', fv('oneLine'), '이 프로젝트를 한 문장으로'], ['사용 방법', fv('howTo'), '시작 → 입력 → 결과'], ['특징', fv('features'), '다른 프로젝트와 다른 점 2~3가지'],
-      ['웹앱 주소', webUrl, '멘토링 아카이브 웹앱 주소'], ['발표회 의견', fv('audience'), '받은 질문·의견 (이름은 가림)']])}
-
-    <h2><span class="no">6.</span>완성 소감</h2>
-    ${kv([['가장 어려웠던 점', fv('hard')], ['해결한 방법', fv('solved')], ['AI 활용으로 배운 점', fv('learnedAI')], ['다음에 해 보고 싶은 것', fv('next')]])}
-    <p class="foot">멘토링 아카이브 · ${esc(name)} · ${esc($('sdate').value || today())}</p>`;
+// 학술 포스터: 칸 크기가 정해져 있어서, 글이 넘치면 글자를 줄여요
+function buildPoster(host) {
+  const W = who(), f = D.f;
+  const box = (k, cls) => `<div class="pbx fit ${cls || ''}${empty(f[k]) ? ' empty' : ''}" data-k="${k}"><pre>${esc(empty(f[k]) ? F[k].ph : clean(f[k]))}</pre></div>`;
+  const shot = (k, ph) => `<div class="pimg"${bg(D.img[k])}>${D.img[k] ? '' : ph}</div>`;
+  const pg = el('div', 'pg a3', `<div class="po">
+    <div><p class="ey">2026학년도 <i>|</i> 온양고등학교 프로그래밍 및 AI 관련 분야 멘토링</p>
+      <h1>프로그래밍 및 AI 프로젝트 학술 포스터<small>PYTHON → AI UI/UX → WEB APP</small></h1></div>
+    <div class="band"><span>프로젝트 제목</span><b>${esc(t(f.title) || '여기에 프로젝트 제목을 입력하세요')}</b></div>
+    <div class="meta"><div><b>학번</b>${esc(W.sid)}</div><div><b>이름</b>${esc(W.name)}</div><div><b>활동기간</b>${PERIOD_P}</div></div>
+    <div class="row r1"><div class="col"><div class="bar3">01. 프로그램 소개</div>${box('p01')}</div><div class="col"><div class="bar3">02. 제작 배경 및 목적</div>${box('p02')}</div></div>
+    <div class="row r3" style="grid-template-rows:auto 1fr"><div class="bar3 wide">03. 핵심 알고리즘 · Python</div>
+      <div class="col"><div class="sub3">알고리즘 동작 원리</div>${box('p03')}</div><div class="col"><div class="sub3">학생이 직접 작성한 Python 핵심 코드</div>${box('pCode', 'code')}</div></div>
+    <div class="row r4" style="grid-template-rows:auto auto 1fr"><div class="bar3 wide">04. 최종 프로그램 실행 결과</div><div class="hint3">웹브라우저에서 실행한 화면입니다.</div>
+      <div class="col"><div class="sub3">실행 화면 ①</div>${shot('shot1', '[ 실행 화면 ① ]')}</div><div class="col"><div class="sub3">실행 화면 ②</div>${shot('shot2', '[ 실행 화면 ② ]')}</div></div>
+    <div class="row r5"><div class="col"><div class="bar3">05. 생성형 AI 활용 경험</div>${box('p05')}</div><div class="col"><div class="bar3">06. 활동 성찰 및 발전 방향</div>${box('p06')}</div></div>
+    <p class="tech"><b>활용 기술</b>Python · 생성형 AI · HTML / CSS / JavaScript</p></div>`);
+  const wrap = el('div', 'pgwrap'); wrap.appendChild(pg); host.appendChild(wrap);
+  const band = pg.querySelector('.band b');
+  for (let s = 27; s > 17 && band.scrollHeight > 44; s -= 1) band.style.fontSize = s + 'px';
+  const over = [];
+  pg.querySelectorAll('.fit').forEach((b) => {
+    const code = b.classList.contains('code');
+    let s = code ? 12.5 : 14.5; const min = code ? 7.5 : 9;
+    b.style.fontSize = s + 'px';
+    while (b.scrollHeight > b.clientHeight + 1 && s > min) { s -= 0.5; b.style.fontSize = s + 'px'; }
+    if (b.scrollHeight > b.clientHeight + 1) over.push(F[b.dataset.k].label);
+  });
+  return { pages: [pg], over };
 }
+const DOCS = {
+  report: { name: '최종보고서', build: buildReport, w: 794, h: 1123, pt: [595.28, 841.89], size: 'A4' },
+  poster: { name: '학술포스터', build: buildPoster, w: 1123, h: 1587, pt: [841.89, 1190.55], size: 'A3' },
+};
 
-/* ---------- 제출용 이미지 ---------- */
-function loadH2C() {
-  if (window.html2canvas) return Promise.resolve(window.html2canvas);
+/* ---------- 미리 보기 ---------- */
+let curDoc = 'report';
+function fitPreview() {
+  const body = $('pvBody'), d = DOCS[curDoc];
+  const s = Math.min(1, (body.clientWidth - 24) / d.w);
+  body.querySelectorAll('.pgwrap').forEach((w) => { w.style.width = d.w * s + 'px'; w.style.height = d.h * s + 'px'; w.firstElementChild.style.transform = `scale(${s})`; });
+}
+function showDoc(kind) {
+  curDoc = kind;
+  document.querySelectorAll('.pv-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.doc === kind));
+  const body = $('pvBody'); body.innerHTML = ''; body.scrollTop = 0;
+  const r = DOCS[kind].build(body);
+  const note = kind === 'report' ? `최종보고서는 ${r.pages.length}쪽이에요. 코드가 길면 쪽수가 늘어나요.`
+    : r.over.length ? `⚠ 글이 칸을 넘쳐서 잘려요: ${r.over.join(', ')}. 포스터 칸의 글을 줄여 주세요.` : '';
+  if (note) body.prepend(el('p', 'pv-msg', esc(note)));
+  $('pgSize').textContent = `@page { size: ${DOCS[kind].size} portrait; margin: 0; }`;
+  fitPreview();
+}
+function openPreview(kind) { $('pv').classList.add('on'); showDoc(kind || curDoc); $('pvClose').focus(); }
+function closePreview() { $('pv').classList.remove('on'); $('pvBody').innerHTML = ''; }
+addEventListener('resize', () => { if ($('pv').classList.contains('on')) fitPreview(); });
+
+/* ---------- PDF 만들기: 종이를 한 쪽씩 그림으로 찍어서 PDF에 담아요 ---------- */
+function loadScript(src) {
   return new Promise((ok, no) => {
-    const s = document.createElement('script');
-    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
-    s.onload = () => (window.html2canvas ? ok(window.html2canvas) : no(new Error('html2canvas')));
+    const s = document.createElement('script'); s.src = src;
+    s.onload = () => (window.html2canvas ? ok() : no(new Error('html2canvas')));
     s.onerror = () => no(new Error('html2canvas'));
     document.head.appendChild(s);
     setTimeout(() => no(new Error('timeout')), 15000);
   });
 }
-// 그림 도구를 못 불러오면: 글자만 있는 간단한 보고서 그림
-function textCanvas() {
-  const lines = [];
-  const add = (t) => String(t || '').split('\n').forEach((l) => { while (l.length > 46) { lines.push(l.slice(0, 46)); l = l.slice(46); } lines.push(l); });
-  add('개인 활동 결과 보고서'); add(`${$('sname').value} ${$('sid').value}`); add('');
-  Object.entries(FIELDS).forEach(([k, F]) => { if (!empty(D.f[k])) { add('■ ' + F.label); add(D.f[k]); add(''); } });
-  const c = document.createElement('canvas'); c.width = 900; c.height = Math.min(16000, 60 + lines.length * 24);
-  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#1d2433'; x.font = '16px sans-serif';
-  lines.forEach((l, i) => x.fillText(l, 30, 40 + i * 24));
-  return c;
+async function loadH2C() {
+  for (const src of ['js/html2canvas.min.js?v=20261204a', 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js']) {
+    if (window.html2canvas) break;
+    try { await loadScript(src); } catch (e) {}
+  }
+  if (!window.html2canvas) throw new Error('그림 도구를 불러오지 못했어요.');
+  return window.html2canvas;
 }
-async function capture() {
-  renderPaper();
-  // 미리 보기 창이 닫혀 있으면 종이를 잠깐 화면 밖(보이지 않는 곳)으로 꺼내서 그려요
-  const paper = $('paper'), home = paper.parentNode;
-  paper.classList.add('capture'); document.body.appendChild(paper);
+let shotCache = { key: '', docs: {} };
+async function capture(kind, onStep) {
+  const key = JSON.stringify([D, X.code, who()]);
+  if (shotCache.key !== key) shotCache = { key, docs: {} };
+  if (shotCache.docs[kind]) return shotCache.docs[kind];
+  const h2c = await loadH2C();
+  if (document.fonts && document.fonts.ready) await document.fonts.ready;
+  const stage = $('stage'); stage.innerHTML = '';
   try {
-    const h2c = await loadH2C();
-    if (document.fonts && document.fonts.ready) await document.fonts.ready;
-    const c = await h2c(paper, { scale: 1.1, backgroundColor: '#ffffff', logging: false, windowWidth: 900, scrollX: 0, scrollY: 0 });
-    if (!c || !c.width || !c.height) throw new Error('empty');
-    return c;
-  } catch (e) { return textCanvas(); }
-  finally { paper.classList.remove('capture'); home.appendChild(paper); }
+    const { pages } = DOCS[kind].build(stage);
+    const scale = innerWidth < 700 ? 1.5 : 2, out = [];
+    for (let i = 0; i < pages.length; i++) {
+      onStep && onStep(i + 1, pages.length);
+      const c = await h2c(pages[i], { scale, backgroundColor: '#ffffff', logging: false, scrollX: 0, scrollY: 0 });
+      if (!c || !c.width || !c.height) throw new Error('empty');
+      out.push(c);
+    }
+    shotCache.docs[kind] = out;
+    return out;
+  } finally { stage.innerHTML = ''; }
+}
+const jpegOf = (canvas) => new Promise((ok, no) => canvas.toBlob((b) => (b ? b.arrayBuffer().then((a) => ok(new Uint8Array(a)), no) : no(new Error('jpeg'))), 'image/jpeg', 0.9));
+// 쪽마다 JPEG 그림 한 장이 들어가는 PDF (라이브러리 없이 직접 써요)
+function makePdf(pages, pt, title) {
+  const enc = new TextEncoder(), parts = [], at = []; let off = 0;
+  const put = (x) => { const u = typeof x === 'string' ? enc.encode(x) : x; parts.push(u); off += u.length; };
+  const obj = (n, dict, stream) => {
+    at[n] = off; put(`${n} 0 obj\n${dict}\n`);
+    if (stream) { put('stream\n'); put(stream); put('\nendstream\n'); }
+    put('endobj\n');
+  };
+  const hex = (s) => 'FEFF' + [...s].map((c) => c.charCodeAt(0).toString(16).padStart(4, '0')).join('').toUpperCase();
+  const [pw, ph] = pt, n = pages.length;
+  put('%PDF-1.4\n'); put(new Uint8Array([37, 226, 227, 207, 211, 10]));
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, `<< /Type /Pages /Count ${n} /Kids [${pages.map((_, i) => `${4 + i * 3} 0 R`).join(' ')}] >>`);
+  obj(3, `<< /Title <${hex(title)}> /Producer (Mentoring Archive) >>`);
+  pages.forEach((p, i) => {
+    const a = 4 + i * 3, body = enc.encode(`q ${pw} 0 0 ${ph} 0 0 cm /Im0 Do Q`);
+    obj(a, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 ${a + 1} 0 R >> >> /Contents ${a + 2} 0 R >>`);
+    obj(a + 1, `<< /Type /XObject /Subtype /Image /Width ${p.w} /Height ${p.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.jpg.length} >>`, p.jpg);
+    obj(a + 2, `<< /Length ${body.length} >>`, body);
+  });
+  const total = 3 + n * 3, xref = off;
+  put(`xref\n0 ${total + 1}\n0000000000 65535 f \n`);
+  for (let i = 1; i <= total; i++) put(String(at[i]).padStart(10, '0') + ' 00000 n \n');
+  put(`trailer\n<< /Size ${total + 1} /Root 1 0 R /Info 3 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(parts, { type: 'application/pdf' });
+}
+async function pdfOf(kind, say) {
+  const d = DOCS[kind];
+  const canv = await capture(kind, (i, n) => say && say(`${d.name} PDF를 만드는 중… (${i}/${n}쪽)`));
+  const pages = [];
+  for (const c of canv) pages.push({ jpg: await jpegOf(c), w: c.width, h: c.height });
+  return makePdf(pages, d.pt, `${d.name} ${who().name}`.trim());
+}
+
+/* ---------- 받기 ---------- */
+const baseName = () => { const W = who(); return [W.sid, W.name].filter(Boolean).join('_').replace(/[\\/:*?"<>|\s]+/g, '') || '이름없음'; };
+const fileName = (kind) => `${baseName()}_${{ report: '최종보고서.pdf', poster: '학술포스터.pdf', html: '웹앱.html', py: '파이썬코드.py', zip: '6주차_결과물.zip' }[kind]}`;
+function dlMsg(text, bad) { const m = $('dlMsg'); m.textContent = text || ''; m.classList.toggle('bad', !!bad); }
+function dlList() {
+  const lines = X.code ? X.code.replace(/\s+$/, '').split('\n').length : 0;
+  const li = (ok, name, info) => `<li><span class="${ok ? 'ok' : 'no'}">${ok ? '✓' : '✕'}</span><span><b>${esc(name)}</b> ${esc(info)}</span></li>`;
+  $('dlFiles').innerHTML = li(true, fileName('report'), '· 최종보고서 (A4)') + li(true, fileName('poster'), '· 학술 포스터 (A3)')
+    + li(!!X.html, fileName('html'), X.html ? '· 최종 웹앱 코드' : X.ghUrl ? '· 직접 만든 웹앱은 내 index.html 파일을 클래스룸에 올려요' : '· 아직 웹앱이 없어요 (멘토링 아카이브에서 웹앱을 요청해요)')
+    + li(!!X.code, fileName('py'), X.code ? `· ${X.html ? '웹앱을 요청한 파이썬 코드' : '파이썬 코드'} (v${D.codeNo} · ${lines}줄)` : '· 아직 코드가 없어요');
+  document.querySelector('[data-get="html"]').disabled = !X.html;
+  document.querySelector('[data-get="py"]').disabled = !X.code;
+}
+function openDl() { dlList(); dlMsg(''); $('dl').classList.add('on'); $('dlClose').focus(); }
+function closeDl() { $('dl').classList.remove('on'); }
+function noteDone(names) {
+  $('dlNote').hidden = false;
+  $('dlNoteSub').textContent = '보고서 PDF 2개도 선생님이 안내한 곳에 함께 내요.';
+  dlMsg(`받았어요: ${names.join(', ')}`);
+  $('dlNote').scrollIntoView({ block: 'nearest' });
+}
+const BOM_FREE = (s) => String(s).replace(/\r\n?/g, '\n');
+async function getFile(kind) {
+  const btns = [...document.querySelectorAll('[data-get]')], was = btns.map((b) => b.disabled);
+  btns.forEach((b) => { b.disabled = true; });
+  try {
+    if (kind === 'html' || kind === 'py') {
+      const text = kind === 'html' ? X.html : BOM_FREE(X.code);
+      SheetBridge.download(new Blob([text], { type: kind === 'html' ? 'text/html;charset=utf-8' : 'text/x-python;charset=utf-8' }), fileName(kind));
+      noteDone([fileName(kind)]);
+    } else if (kind === 'report' || kind === 'poster') {
+      SheetBridge.download(await pdfOf(kind, dlMsg), fileName(kind));
+      noteDone([fileName(kind)]);
+    } else {
+      const files = [];
+      for (const k of ['report', 'poster']) files.push({ name: fileName(k), data: new Uint8Array(await (await pdfOf(k, dlMsg)).arrayBuffer()) });
+      if (X.html) files.push({ name: fileName('html'), data: X.html });
+      else if (X.ghUrl) files.push({ name: `${baseName()}_웹앱_주소.txt`, data: `내가 직접 만든 웹앱 주소\n${X.ghUrl}\n` });
+      if (X.code) files.push({ name: fileName('py'), data: BOM_FREE(X.code) });
+      dlMsg('압축파일을 만드는 중…');
+      SheetBridge.download(MiniZip.make(files), fileName('zip'));
+      noteDone(files.map((f) => f.name));
+    }
+  } catch (e) {
+    dlMsg('파일을 만들지 못했어요. 한 번 더 눌러 보고, 계속 안 되면 [미리 보기] → [인쇄]에서 "PDF로 저장"을 골라요.', true);
+  } finally { btns.forEach((b, i) => { b.disabled = was[i]; }); }
+}
+// 제출용 그림: 포스터 + 보고서 쪽들을 세로로 이어 붙여요
+function stack(canvases) {
+  const w = 900; let h = 0;
+  const hs = canvases.map((c) => { const x = Math.round(c.height * w / c.width); h += x; return x; });
+  const out = document.createElement('canvas'); out.width = w; out.height = Math.min(h, 24000);
+  const g = out.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, out.height);
+  let y = 0; canvases.forEach((c, i) => { g.drawImage(c, 0, y, w, hs[i]); y += hs[i]; });
+  return out;
 }
 
 /* ---------- 버튼 ---------- */
-let lastImg = '';
-function openPreview(note) {
-  renderPaper(); $('pv').classList.add('on'); $('pvMsg').textContent = note || ''; $('imgBtn').hidden = !lastImg; $('pvClose').focus();
-}
-function closePreview() { $('pv').classList.remove('on'); }
 $('previewBtn').addEventListener('click', () => openPreview());
 $('previewBtn2').addEventListener('click', () => openPreview());
 $('pvClose').addEventListener('click', closePreview);
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('pv').classList.contains('on')) closePreview(); });
-$('printBtn').addEventListener('click', () => { $('pvMsg').textContent = '인쇄 창에서 "PDF로 저장"을 고르면 PDF 파일이 돼요.'; window.print(); });
-$('imgBtn').addEventListener('click', () => { if (lastImg) SheetBridge.download(lastImg, `결과보고서_${$('sname').value || '이름없음'}.jpg`.replace(/[\\/:*?"<>|]/g, '')); });
+document.querySelectorAll('.pv-tabs button').forEach((b) => b.addEventListener('click', () => showDoc(b.dataset.doc)));
+$('printBtn').addEventListener('click', () => window.print());
+['dlBtn', 'dlBtn2', 'pvDl'].forEach((id) => $(id).addEventListener('click', openDl));
+$('dlClose').addEventListener('click', closeDl);
+$('dl').addEventListener('click', (e) => { if (e.target === $('dl')) closeDl(); });
+document.querySelectorAll('[data-get]').forEach((b) => b.addEventListener('click', () => getFile(b.dataset.get)));
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if ($('dl').classList.contains('on')) closeDl(); else if ($('pv').classList.contains('on')) closePreview();
+});
 $('reloadAuto').addEventListener('click', () => refreshAuto());
-$('sdate').addEventListener('change', save);
 $('saveBtn').addEventListener('click', async () => {
-  const btn = $('saveBtn'); btn.disabled = true; btn.textContent = '만드는 중…';
+  const btn = $('saveBtn'); btn.disabled = true;
   try {
-    const canvas = await capture();
-    lastImg = canvas.toDataURL('image/jpeg', 0.85);
-    const sub = await SheetBridge.submit(canvas);
-    openPreview(sub.msg);
-  } catch (e) { msg('보고서 이미지를 만들지 못했어요. 다시 한 번 눌러 주세요.', true); }
+    btn.textContent = '만드는 중…';
+    const poster = await capture('poster'), report = await capture('report');
+    btn.textContent = '제출하는 중…';
+    const sub = await SheetBridge.submit(stack([...poster, ...report.slice(0, 7)]));
+    openDl();
+    dlMsg(sub.ok ? '제출했어요! 이제 아래에서 파일을 받아요.' : sub.msg, !sub.ok);
+  } catch (e) { msg('보고서 그림을 만들지 못했어요. 다시 한 번 눌러 주세요.', true); }
   finally { btn.disabled = false; btn.textContent = '제출하기'; }
 });
 
 SheetBridge.start(KEY, () => {
-  load(); render();
-  if (SheetBridge.mode === 'student') refreshAuto();
-  else { msg(SheetBridge.mode === 'view' ? '학생이 쓴 보고서예요 (읽기 전용). [보고서 모양으로 보기]로 제출본 모양을 볼 수 있어요.' : '멘토 미리보기예요. 학생 화면에서는 자동 칸이 채워져요.'); $('reloadAuto').hidden = true; }
+  load();
+  if (SheetBridge.mode !== 'student') { $('sid').value = D.sid; $('sname').value = D.name; $('reloadAuto').hidden = true; }
+  render();
+  if (SheetBridge.mode === 'preview') { msg('멘토 미리보기예요. 학생 화면에서는 활동지·코드·웹앱에서 자동 칸이 채워져요.'); return; }
+  refreshAuto().then(() => { if (SheetBridge.mode === 'student') fixOldImages(); });
 });
 </script>
 </body>
